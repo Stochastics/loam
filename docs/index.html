@@ -69,17 +69,44 @@
       line-height: 1.55;
       color: var(--ink);
       background-color: var(--desk-a);
-      /* Authentic 2x2 classic OS dither pattern */
-      background-image:
-        linear-gradient(45deg, var(--desk-b) 25%, transparent 25%),
-        linear-gradient(-45deg, var(--desk-b) 25%, transparent 25%),
-        linear-gradient(45deg, transparent 75%, var(--desk-b) 75%),
-        linear-gradient(-45deg, transparent 75%, var(--desk-b) 75%);
-      background-size: 4px 4px;
-      background-position: 0 0, 0 2px, 2px -2px, -2px 0;
       overflow: hidden;
       user-select: none;
     }
+
+    /* 4 switchable retro desktop wallpaper textures */
+    body[data-bg="topo"] {
+      background-color: #253647;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1.1'%3E%3Cpath d='M0 40 C 60 10, 120 70, 180 40 C 210 25, 225 32, 240 40'/%3E%3Cpath d='M0 80 C 60 50, 120 110, 180 80 C 210 65, 225 72, 240 80'/%3E%3Cpath d='M0 120 C 60 90, 120 150, 180 120 C 210 105, 225 112, 240 120'/%3E%3Cpath d='M0 160 C 60 130, 120 190, 180 160 C 210 145, 225 152, 240 160'/%3E%3Cpath d='M0 200 C 60 170, 120 230, 180 200 C 210 185, 225 192, 240 200'/%3E%3Ccircle cx='120' cy='120' r='26' stroke-opacity='0.09'/%3E%3Ccircle cx='120' cy='120' r='48' stroke-opacity='0.06'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 240px 240px;
+    }
+    body[data-bg="linen"] {
+      background-color: #36414d;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.04) 0 2px, transparent 2px 8px);
+    }
+    body[data-bg="cad"] {
+      background-color: #1c324a;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px),
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+    }
+    body[data-bg="alpine"] {
+      background-color: #1a242e;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(12, 18, 24, 0.22) 0 1px, transparent 1px 3px),
+        linear-gradient(rgba(22, 34, 46, 0.42), rgba(22, 34, 46, 0.42)),
+        url("assets/loam_hero_plate.jpg");
+      background-size: auto, cover, cover;
+      background-position: center;
+    }
+    [data-theme="dark"] body[data-bg="topo"] { background-color: #101419; }
+    [data-theme="dark"] body[data-bg="linen"] { background-color: #14171c; }
+    [data-theme="dark"] body[data-bg="cad"] { background-color: #0d1621; }
 
     /* Classic OS Top Menu Bar */
     .sysbar {
@@ -492,7 +519,7 @@
     }
   </style>
 </head>
-<body>
+<body data-bg="topo">
   <header class="sysbar">
     <div class="sys-left">
       <span class="sys-brand">
@@ -510,6 +537,7 @@
       <button class="menu-btn" type="button" data-open="winModels">Models</button>
     </div>
     <div class="sys-right">
+      <button class="menu-btn" id="bgBtn" type="button">BG: Topo</button>
       <button class="menu-btn" id="themeBtn" type="button">Dark</button>
       <span class="sys-clock" id="sysClock">21:30</span>
     </div>
@@ -923,6 +951,21 @@ stages:
       const next = root.getAttribute('data-theme') === 'dark' ? 'classic' : 'dark';
       root.setAttribute('data-theme', next);
       themeBtn.textContent = next === 'dark' ? 'Classic' : 'Dark';
+    });
+
+    // Desktop wallpaper texture switcher
+    const BGS = [
+      { id: 'topo', label: 'BG: Topo' },
+      { id: 'linen', label: 'BG: Linen' },
+      { id: 'cad', label: 'BG: Blueprint' },
+      { id: 'alpine', label: 'BG: Alpine' }
+    ];
+    let bgIdx = 0;
+    const bgBtn = document.getElementById('bgBtn');
+    bgBtn.addEventListener('click', () => {
+      bgIdx = (bgIdx + 1) % BGS.length;
+      document.body.setAttribute('data-bg', BGS[bgIdx].id);
+      bgBtn.textContent = BGS[bgIdx].label;
     });
 
     // Live menu bar clock
