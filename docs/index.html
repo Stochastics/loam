@@ -19,10 +19,12 @@
       --gold: #f7c93b;
       --amber: #f08a24;
       --coral: #d94c2e;
-      --mint: #6ef2a5;
+      --mint: #5ef284;
+      --matrix: #5ef284;
+      --matrix-dim: #3d8c52;
       --white: #f7f9fc;
-      --ice: #c2daf7;
-      --crt-bg: #07122b;
+      --ice: #c8def7;
+      --crt-bg: #050c07;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -200,17 +202,18 @@
     }
     h1 {
       font-family: 'Oswald', sans-serif;
-      font-size: clamp(32px, 4.2vw, 46px);
-      font-weight: 700;
-      line-height: 1.04;
-      letter-spacing: 0.02em;
+      font-size: clamp(30px, 3.8vw, 42px);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: 0.03em;
       text-transform: uppercase;
-      text-shadow: 3px 3px 0 #071538;
+      text-shadow: 2px 2px 0 #071538;
     }
     h1 span { color: var(--gold); }
     .lede {
       color: var(--ice);
-      font-size: 14px;
+      font-size: 13.5px;
+      line-height: 1.62;
       margin-bottom: 18px;
     }
 
@@ -221,17 +224,19 @@
       margin-bottom: 18px;
     }
     .cond-cell {
-      padding: 8px 11px;
-      background: rgba(7, 18, 48, 0.58);
-      border: 1px solid rgba(150, 196, 255, 0.28);
+      padding: 9px 12px;
+      background: rgba(7, 18, 48, 0.62);
+      border: 1px solid rgba(150, 196, 255, 0.30);
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 11.5px;
+      font-size: 12px;
+      line-height: 1.45;
     }
     .cond-cell b {
       display: block;
       font-size: 10px;
       color: var(--gold);
-      letter-spacing: 0.08em;
+      letter-spacing: 0.1em;
+      margin-bottom: 2px;
     }
 
     .install-row {
@@ -242,10 +247,10 @@
     }
     .install-row code {
       flex: 1;
-      padding: 10px 12px;
+      padding: 10px 13px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 12.5px;
-      color: var(--gold);
+      color: var(--matrix);
       overflow-x: auto;
       white-space: nowrap;
     }
@@ -308,24 +313,25 @@
     }
     .feed-screen {
       flex: 1;
-      min-height: 255px;
-      padding: 15px 16px;
+      min-height: 262px;
+      padding: 16px 18px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 12px;
-      line-height: 1.52;
-      color: var(--white);
+      line-height: 1.56;
+      color: var(--matrix);
+      text-shadow: 0 0 6px rgba(94, 242, 132, 0.22);
       overflow-x: auto;
       white-space: pre;
     }
-    .f-dim { color: #7ca2d6; }
-    .f-gold { color: var(--gold); font-weight: 600; }
-    .f-ok { color: var(--mint); font-weight: 600; }
-    .f-err { color: #ff7a6b; font-weight: 600; }
+    .f-dim { color: var(--matrix-dim); text-shadow: none; }
+    .f-gold { color: var(--gold); font-weight: 600; text-shadow: none; }
+    .f-ok { color: var(--matrix); font-weight: 600; }
+    .f-err { color: #ff7a6b; font-weight: 600; text-shadow: none; }
     .cursor {
       display: inline-block;
       width: 7px;
       height: 13px;
-      background: var(--gold);
+      background: var(--matrix);
       vertical-align: -2px;
       animation: blink 0.95s steps(1) infinite;
     }
@@ -410,30 +416,32 @@
     .yaml-box {
       position: relative;
       background: var(--crt-bg);
-      border: 1.5px solid #2f60c2;
-      padding: 14px 16px;
+      border: 1.5px solid #2b6e44;
+      padding: 16px 18px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 12px;
-      line-height: 1.52;
-      color: #d8ebff;
+      line-height: 1.56;
+      color: var(--matrix);
+      text-shadow: 0 0 5px rgba(94, 242, 132, 0.16);
       overflow-x: auto;
       white-space: pre;
     }
     .copy-sm {
       position: absolute;
-      top: 8px;
-      right: 8px;
+      top: 10px;
+      right: 10px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 10px;
       font-weight: 600;
-      padding: 4px 8px;
-      background: #173d94;
-      color: var(--gold);
-      border: 1px solid var(--gold);
+      letter-spacing: 0.06em;
+      padding: 4px 9px;
+      background: #0d2616;
+      color: var(--matrix);
+      border: 1px solid #358551;
       cursor: pointer;
       text-transform: uppercase;
     }
-    .copy-sm:hover { background: var(--gold); color: #081538; }
+    .copy-sm:hover { background: var(--matrix); color: #050c07; }
 
     /* Bottom Crawling 90s Broadcast Ticker */
     .ticker {
