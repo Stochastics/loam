@@ -956,8 +956,8 @@ stages:
       let rhodes = null;
       let bassInst = null;
       let strings = null;
-      let glock = null;
       let drumBus = null;
+      let chimeBus = null;
       let loading = false;
       let playing = false;
       let stepTimer = null;
@@ -983,7 +983,7 @@ stages:
       }
 
       async function loadInstruments() {
-        if (rhodes && bassInst && strings && glock) return true;
+        if (rhodes && bassInst && strings) return true;
         if (!window.Soundfont) {
           readout.textContent = 'OFFLINE (NO CDN)';
           return false;
@@ -1028,10 +1028,10 @@ stages:
         stringBus.connect(dry);
         stringBus.connect(wet);
 
-        const glockBus = ac.createGain();
-        glockBus.gain.value = 0.45;
-        glockBus.connect(dry);
-        glockBus.connect(wet);
+        chimeBus = ac.createGain();
+        chimeBus.gain.value = 0.55;
+        chimeBus.connect(dry);
+        chimeBus.connect(wet);
 
         // Light 90s PS1 / Gran Turismo breakbeat bus (subtle & tucked in the back)
         drumBus = ac.createGain();
@@ -1051,14 +1051,70 @@ stages:
         bassFilter.connect(bassVerbSend);
         bassVerbSend.connect(room.input);
 
-        [rhodes, bassInst, strings, glock] = await Promise.all([
+        [rhodes, bassInst, strings] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
-          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus }),
-          window.Soundfont.instrument(ac, 'glockenspiel', { soundfont: 'MusyngKite', destination: glockBus })
+          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus })
         ]);
         loading = false;
         return true;
+      }
+
+      // Lush 90s Mark Tree / Bar-Chime watery shimmer sweep signaling section turnarounds
+      function playChimeSweep(when) {
+        const chimeNotes = [84, 86, 88, 90, 91, 93, 95, 96, 98, 100, 102, 103, 105, 107, 108, 110, 112];
+        chimeNotes.forEach((m, idx) => {
+          const t = when + idx * 0.036;
+          const freq = 440 * Math.pow(2, (m - 69) / 12);
+          const osc = ac.createOscillator();
+          const overtone = ac.createOscillator();
+          const g = ac.createGain();
+          const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+
+          osc.type = 'sine';
+          overtone.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          overtone.frequency.setValueAtTime(freq * 2.756, t); // real metallic bar partial
+
+          const envPeak = 0.022 * (0.65 + 0.35 * Math.sin((idx / chimeNotes.length) * Math.PI));
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(envPeak, t + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+
+          osc.connect(g);
+          overtone.connect(g);
+          if (pan) {
+            pan.pan.setValueAtTime(-0.65 + (idx / (chimeNotes.length - 1)) * 1.3, t);
+            g.connect(pan);
+            pan.connect(chimeBus);
+          } else {
+            g.connect(chimeBus);
+          }
+          osc.start(t); overtone.start(t);
+          osc.stop(t + 1.0); overtone.stop(t + 1.0);
+        });
+
+        // Subtle watery airy shimmer wash underneath the chimes
+        const dur = 0.85;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.sin((i / len) * Math.PI);
+          d[i] = (Math.random() * 2 - 1) * env * 0.35;
+        }
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(3200, when);
+        bp.frequency.exponentialRampToValueAtTime(7800, when + dur);
+        bp.Q.value = 3.2;
+        const ng = ac.createGain();
+        ng.gain.setValueAtTime(0.035, when);
+        ng.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        src.connect(bp); bp.connect(ng); ng.connect(chimeBus);
+        src.start(when);
       }
 
       // Tight 90s digital sampler breakbeat voices (tucked lightly in the back after bar 8)
@@ -1169,12 +1225,9 @@ stages:
           rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
         }
 
-        // Delicate glockenspiel sparkles on upper chord extensions (every other bar + turnaround)
-        if (glock && (barIdx % 2 === 0 || barIdx % 8 === 7)) {
-          const topExt = chord.notes[chord.notes.length - 1] + 12;
-          const sparkle2 = (chord.mel ? chord.mel[2] : topExt) + 12;
-          glock.play(topExt, now + beat * 1.5, { duration: beat * 1.6, gain: 0.26 });
-          glock.play(sparkle2, now + beat * 3.25, { duration: beat * 1.4, gain: 0.22 });
+        // Watery Mark Tree / bar-chime shimmer sweep on bar 8 turnaround (and halfway at bar 4)
+        if (barIdx % 8 === 7 || barIdx % 8 === 3) {
+          playChimeSweep(now + beat * 3.1);
         }
 
         // Warm upright bass bumped a hair with a touch of room verb
@@ -1215,7 +1268,6 @@ stages:
           if (rhodes) rhodes.stop();
           if (bassInst) bassInst.stop();
           if (strings) strings.stop();
-          if (glock) glock.stop();
           barIdx = 0;
           btn.classList.remove('playing');
           btn.textContent = '♪ 8s JAZZ: OFF';
