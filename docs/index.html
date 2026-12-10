@@ -1,674 +1,575 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="classic">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LOAM // REV 0.1 — Config-Driven Multi-Agent Harness</title>
+  <title>LOAM OS 0.1 — Config-Driven Multi-Agent Harness</title>
   <link rel="icon" type="image/svg+xml" href="assets/loam_mark.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <style>
-    :root, [data-theme="light"] {
-      --bg: #eae8e1;
-      --bg-dot: rgba(20, 20, 22, 0.10);
-      --surface: #f6f5f0;
-      --surface-alt: #e3e1d9;
-      --stripe-alt: #d7d5cc;
-      --ink: #151618;
-      --muted: #57585c;
-      --border: #151618;
-      --shadow: #151618;
-      --crt-bg: #0f1311;
-      --crt-fg: #7df299;
-      --crt-dim: #4c8c5c;
-      --crt-amber: #f5bf5b;
-      --crt-cyan: #6bd6e8;
-      --r-red: #d1492f;
-      --r-amber: #df9a2c;
-      --r-green: #2d7a47;
-      --r-blue: #2b679e;
-      --r-plum: #7d4580;
+    :root, [data-theme="classic"] {
+      --desk-a: #243831;
+      --desk-b: #1e302a;
+      --win-bg: #e4e4df;
+      --win-inner: #f2f2ee;
+      --bevel-hi: #ffffff;
+      --bevel-lo: #8d8e88;
+      --ink: #121413;
+      --muted: #525753;
+      --bar-bg: #d9dad4;
+      --bar-stripe: #b9bbb4;
+      --accent: #276942;
+      --accent-ink: #ffffff;
+      --crt-bg: #0c120e;
+      --crt-fg: #7bf297;
+      --crt-dim: #468355;
+      --crt-amber: #f2be5c;
+      --crt-cyan: #67d6e6;
+      --crt-red: #f06556;
     }
 
     [data-theme="dark"] {
-      --bg: #111214;
-      --bg-dot: rgba(240, 240, 244, 0.07);
-      --surface: #181a1d;
-      --surface-alt: #202327;
-      --stripe-alt: #282c31;
-      --ink: #eeede8;
-      --muted: #989ba3;
-      --border: #b8bcc4;
-      --shadow: #050607;
-      --crt-bg: #0b0d0c;
-      --crt-fg: #83f59f;
-      --crt-dim: #4e9160;
-      --crt-amber: #f7c566;
-      --crt-cyan: #72def0;
-      --r-red: #e05a3f;
-      --r-amber: #ebb044;
-      --r-green: #45a365;
-      --r-blue: #4a8cc9;
-      --r-plum: #a865ad;
+      --desk-a: #101413;
+      --desk-b: #0b0e0d;
+      --win-bg: #1d2120;
+      --win-inner: #151817;
+      --bevel-hi: #343b39;
+      --bevel-lo: #080a09;
+      --ink: #eceee9;
+      --muted: #939b96;
+      --bar-bg: #252b29;
+      --bar-stripe: #353d3b;
+      --accent: #4aa86d;
+      --accent-ink: #0b100d;
+      --crt-bg: #080c09;
+      --crt-fg: #82f59d;
+      --crt-dim: #4a8f5b;
+      --crt-amber: #f5c465;
+      --crt-cyan: #70def0;
+      --crt-red: #f06556;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html, body { height: 100%; }
     body {
-      background-color: var(--bg);
-      background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
-      background-size: 16px 16px;
-      color: var(--ink);
       font-family: 'IBM Plex Mono', ui-monospace, monospace;
-      font-size: 13.5px;
-      line-height: 1.6;
-      transition: background-color 0.2s ease, color 0.2s ease;
-      -webkit-font-smoothing: antialiased;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink);
+      background-color: var(--desk-a);
+      /* Authentic 2x2 classic OS dither pattern */
+      background-image:
+        linear-gradient(45deg, var(--desk-b) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--desk-b) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--desk-b) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--desk-b) 75%);
+      background-size: 4px 4px;
+      background-position: 0 0, 0 2px, 2px -2px, -2px 0;
+      overflow: hidden;
+      user-select: none;
     }
 
-    /* Iconic 4-band retro hardware racing stripe */
-    .retro-ribbon {
-      height: 6px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      border-bottom: 1.5px solid var(--border);
-    }
-    .retro-ribbon span:nth-child(1) { background: var(--r-red); }
-    .retro-ribbon span:nth-child(2) { background: var(--r-amber); }
-    .retro-ribbon span:nth-child(3) { background: var(--r-green); }
-    .retro-ribbon span:nth-child(4) { background: var(--r-blue); }
-
-    .wrap {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 26px 24px 72px;
-    }
-
-    /* Classic OS Menu Bar */
-    .menubar {
+    /* Classic OS Top Menu Bar */
+    .sysbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 32px;
+      z-index: 1000;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 10px 16px;
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      box-shadow: 3px 3px 0 var(--shadow);
-      margin-bottom: 30px;
+      padding: 0 12px;
+      background: var(--win-bg);
+      border-bottom: 1.5px solid #000;
+      box-shadow: inset 0 1px 0 var(--bevel-hi);
+      font-size: 12px;
     }
-    .brand {
+    .sys-left, .sys-right {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sys-brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
-      text-decoration: none;
-      color: var(--ink);
+      gap: 7px;
       font-family: 'Space Grotesk', sans-serif;
       font-weight: 700;
-      font-size: 23px;
-      letter-spacing: 0.1em;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      padding: 2px 8px 2px 4px;
+      color: var(--ink);
     }
-    .brand svg { width: 28px; height: 28px; }
-    .brand-ver {
+    .sys-brand svg { width: 17px; height: 17px; }
+    .menu-btn {
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 500;
-      color: var(--muted);
-      letter-spacing: 0.06em;
-    }
-    .menu-links {
-      display: flex;
-      gap: 18px;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .menu-links a {
+      padding: 3px 9px;
+      background: transparent;
       color: var(--ink);
-      text-decoration: none;
-      padding: 2px 6px;
-    }
-    .menu-links a:hover {
-      background: var(--ink);
-      color: var(--surface);
-    }
-    .menu-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .status-led {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .led {
-      width: 8px;
-      height: 8px;
-      background: var(--r-green);
-      border: 1px solid var(--border);
-      display: inline-block;
-    }
-    .theme-btn {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 5px 10px;
-      background: var(--surface-alt);
-      color: var(--ink);
-      border: 1.5px solid var(--border);
-      box-shadow: 2px 2px 0 var(--shadow);
+      border: 1px solid transparent;
       cursor: pointer;
     }
-    .theme-btn:hover {
-      background: var(--r-amber);
-      color: #161614;
+    .menu-btn:hover {
+      background: var(--ink);
+      color: var(--win-bg);
     }
-    .theme-btn:active {
-      transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--shadow);
+    .sys-clock {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 0 8px;
     }
 
-    /* Classic Window Chrome */
-    .win {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      box-shadow: 4px 4px 0 var(--shadow);
-      margin-bottom: 30px;
+    /* Desktop Workspace */
+    .desktop {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 32px);
+      margin-top: 32px;
       overflow: hidden;
     }
-    .win-bar {
+
+    /* Desktop Icons Column (Right Side) */
+    .icon-dock {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      display: grid;
+      grid-template-columns: repeat(2, 82px);
+      gap: 14px 10px;
+      z-index: 2;
+    }
+    .desk-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 4px;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      color: #eef2ee;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      text-align: center;
+    }
+    .desk-icon:hover .icon-glyph,
+    .desk-icon.selected .icon-glyph {
+      outline: 2px solid #7bf297;
+      outline-offset: 2px;
+    }
+    .desk-icon.selected .icon-lbl {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .icon-glyph {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      background: var(--win-bg);
+      color: var(--ink);
+      border: 1.5px solid #000;
+      box-shadow:
+        inset 1.5px 1.5px 0 var(--bevel-hi),
+        inset -1.5px -1.5px 0 var(--bevel-lo),
+        2px 2px 0 rgba(0, 0, 0, 0.45);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .icon-lbl {
+      padding: 1px 5px;
+      background: rgba(10, 14, 12, 0.72);
+      letter-spacing: 0.02em;
+    }
+
+    /* Authentic 3D Beveled Retro Window */
+    .os-win {
+      position: absolute;
+      background: var(--win-bg);
+      border: 1.5px solid #000;
+      box-shadow:
+        inset 1.5px 1.5px 0 var(--bevel-hi),
+        inset -1.5px -1.5px 0 var(--bevel-lo),
+        6px 6px 0 rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      max-width: calc(100vw - 24px);
+    }
+    .os-win.hidden { display: none; }
+    .os-bar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 7px 12px;
-      border-bottom: 1.5px solid var(--border);
+      gap: 8px;
+      padding: 5px 8px;
+      background: var(--bar-bg);
+      border-bottom: 1.5px solid #000;
+      cursor: grab;
+    }
+    .os-bar:active { cursor: grabbing; }
+    .os-close {
+      width: 14px;
+      height: 14px;
+      background: var(--win-bg);
+      border: 1.5px solid #000;
+      box-shadow: inset 1px 1px 0 var(--bevel-hi);
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .os-close:hover { background: var(--ink); }
+    .os-stripes {
+      flex: 1;
+      height: 11px;
       background: repeating-linear-gradient(
         to bottom,
-        var(--surface) 0px,
-        var(--surface) 2px,
-        var(--stripe-alt) 2px,
-        var(--stripe-alt) 3px
+        transparent 0px,
+        transparent 1px,
+        var(--bar-stripe) 1px,
+        var(--bar-stripe) 2px
       );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .os-title {
+      background: var(--bar-bg);
+      padding: 0 10px;
       font-size: 11px;
       font-weight: 600;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-    }
-    .win-title {
-      background: var(--surface);
-      padding: 0 10px;
-      border: 1px solid var(--border);
-    }
-    .win-dots {
-      display: inline-flex;
-      gap: 5px;
-      background: var(--surface);
-      padding: 2px 5px;
-      border: 1px solid var(--border);
-    }
-    .win-dots i {
-      width: 8px;
-      height: 8px;
-      display: inline-block;
-      border: 1px solid var(--border);
-    }
-    .win-dots i:nth-child(1) { background: var(--r-red); }
-    .win-dots i:nth-child(2) { background: var(--r-amber); }
-    .win-dots i:nth-child(3) { background: var(--r-green); }
-    .win-body { padding: 28px; }
-
-    /* Hero */
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.05fr 1.15fr;
-      gap: 28px;
-      align-items: stretch;
-    }
-    @media (max-width: 860px) {
-      .hero-grid { grid-template-columns: 1fr; }
-    }
-    .tag-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-    .tag {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border: 1px solid var(--border);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .tag.t-red { background: var(--r-red); color: #f8f5ec; }
-    .tag.t-amber { background: var(--r-amber); color: #161614; }
-    .tag.t-green { background: var(--r-green); color: #f8f5ec; }
-    .tag.t-blue { background: var(--r-blue); color: #f8f5ec; }
-
-    h1 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: clamp(34px, 4.8vw, 52px);
-      line-height: 1.05;
-      letter-spacing: -0.03em;
-      margin-bottom: 16px;
-    }
-    .hero-copy {
-      color: var(--muted);
-      font-size: 13.5px;
-      margin-bottom: 22px;
-    }
-    .install-strip {
-      display: flex;
-      align-items: stretch;
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-    }
-    .install-strip code {
-      flex: 1;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      overflow-x: auto;
       white-space: nowrap;
     }
-    .btn {
+    .os-body {
+      padding: 16px;
+      overflow-y: auto;
+      user-select: text;
+    }
+
+    /* Classic Beveled Controls */
+    .bevel-btn {
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      padding: 10px 14px;
-      background: var(--r-green);
-      color: #f8f5ec;
-      border: 0;
-      border-left: 1.5px solid var(--border);
+      letter-spacing: 0.05em;
+      padding: 6px 12px;
+      background: var(--win-bg);
+      color: var(--ink);
+      border: 1.5px solid #000;
+      box-shadow:
+        inset 1.5px 1.5px 0 var(--bevel-hi),
+        inset -1.5px -1.5px 0 var(--bevel-lo);
       cursor: pointer;
     }
-    .btn:hover { background: var(--r-red); }
-
-    /* CRT Terminal Window */
-    .crt-wrap {
-      display: flex;
-      flex-direction: column;
-      border: 1.5px solid var(--border);
-      background: var(--crt-bg);
+    .bevel-btn:active {
+      box-shadow:
+        inset -1.5px -1.5px 0 var(--bevel-hi),
+        inset 1.5px 1.5px 0 var(--bevel-lo);
+      transform: translateY(1px);
     }
+    .bevel-btn.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .inset-box {
+      background: var(--win-inner);
+      border: 1.5px solid #000;
+      box-shadow:
+        inset 1.5px 1.5px 0 var(--bevel-lo),
+        inset -1px -1px 0 var(--bevel-hi);
+      padding: 12px 14px;
+    }
+
+    /* Window 1: README */
+    .readme-h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 28px;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .readme-p {
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-bottom: 14px;
+    }
+    .install-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .install-row code {
+      flex: 1;
+      padding: 7px 10px;
+      background: var(--win-inner);
+      border: 1.5px solid #000;
+      box-shadow: inset 1.5px 1.5px 0 var(--bevel-lo);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .mini-specs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 11px;
+    }
+    .mini-specs div {
+      padding: 8px;
+      background: var(--win-inner);
+      border: 1px solid var(--bevel-lo);
+    }
+    .mini-specs b {
+      display: block;
+      font-size: 10px;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    /* Window 2: CRT Terminal */
     .crt-tabs {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 6px 10px;
-      background: #141916;
-      border-bottom: 1px solid #263329;
-    }
-    .crt-tab-group {
-      display: flex;
       gap: 6px;
+      margin-bottom: 10px;
     }
     .crt-tab {
       font-family: 'IBM Plex Mono', monospace;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      background: #0d120e;
-      color: #6ca379;
-      border: 1px solid #293b2d;
+      padding: 4px 10px;
+      background: var(--win-bg);
+      color: var(--ink);
+      border: 1.5px solid #000;
+      box-shadow: inset 1px 1px 0 var(--bevel-hi), inset -1px -1px 0 var(--bevel-lo);
       cursor: pointer;
     }
-    .crt-tab:hover {
-      border-color: var(--crt-amber);
-      color: var(--crt-amber);
-    }
     .crt-tab.active {
-      background: var(--crt-fg);
-      color: #0b120d;
-      border-color: var(--crt-fg);
+      background: var(--ink);
+      color: var(--crt-fg);
+      box-shadow: none;
     }
     .crt {
       position: relative;
       background: var(--crt-bg);
       color: var(--crt-fg);
-      border: 1.5px solid var(--border);
-      padding: 18px 20px;
-      font-size: 12px;
-      line-height: 1.52;
+      border: 1.5px solid #000;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85);
+      padding: 14px 16px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      min-height: 230px;
       overflow-x: auto;
       white-space: pre;
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.8);
-    }
-    .crt-wrap .crt {
-      border: 0;
-      flex: 1;
-      min-height: 270px;
-    }
-    .crt-copy {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 2;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 4px 8px;
-      background: #17211a;
-      color: #8fd4a0;
-      border: 1px solid #2e4534;
-      cursor: pointer;
-    }
-    .crt-copy:hover {
-      background: var(--crt-amber);
-      color: #111;
-      border-color: var(--crt-amber);
-    }
-    .crt-red { color: #f06556; }
-    .crt::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.16) 0px,
-        rgba(0, 0, 0, 0.16) 1px,
-        transparent 1px,
-        transparent 3px
-      );
     }
     .crt-dim { color: var(--crt-dim); }
-    .crt-amber { color: var(--crt-amber); }
-    .crt-cyan { color: var(--crt-cyan); }
+    .crt-amb { color: var(--crt-amber); }
+    .crt-cyn { color: var(--crt-cyan); }
+    .crt-red { color: var(--crt-red); }
     .cursor {
       display: inline-block;
       width: 7px;
-      height: 13px;
+      height: 12px;
       background: var(--crt-fg);
       vertical-align: -2px;
-      animation: blink 1.05s steps(1) infinite;
+      animation: blink 1s steps(1) infinite;
     }
     @keyframes blink { 50% { opacity: 0; } }
 
-    /* Specs 3-up */
-    .spec-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+    /* Window 3: Cartridge Inspector */
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
     }
-    @media (max-width: 820px) {
-      .spec-grid { grid-template-columns: 1fr; }
-    }
-    .spec-box {
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-      padding: 18px;
-      border-top-width: 5px;
-    }
-    .spec-box.c1 { border-top-color: var(--r-red); }
-    .spec-box.c2 { border-top-color: var(--r-amber); }
-    .spec-box.c3 { border-top-color: var(--r-blue); }
-    .spec-idx {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 8px;
-      letter-spacing: 0.06em;
-    }
-    .spec-box h3 {
+    .insp-name {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 18px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .insp-cat {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 1px solid #000;
+    }
+    .insp-cmd {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 600;
       margin-bottom: 8px;
     }
-    .spec-box p {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    /* Hardware Preset Switcher */
-    .preset-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-    .tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-family: 'IBM Plex Mono', monospace;
+    .insp-desc {
       font-size: 12px;
-      font-weight: 500;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      color: var(--ink);
-      border: 1.5px solid var(--border);
-      box-shadow: 2px 2px 0 var(--shadow);
-      cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      color: var(--muted);
+      margin-bottom: 10px;
     }
-    .tab-dot {
-      width: 8px;
-      height: 8px;
-      border: 1px solid var(--border);
-      display: inline-block;
-    }
-    .tab-btn:hover { background: var(--stripe-alt); }
-    .tab-btn.active {
-      background: var(--ink);
-      color: var(--surface);
-      transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--shadow);
-    }
-    .preset-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    .insp-yaml {
+      background: var(--crt-bg);
+      color: var(--crt-fg);
+      border: 1.5px solid #000;
       padding: 12px 14px;
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-      margin-bottom: 14px;
-      font-size: 12px;
-    }
-    .preset-cmd { color: var(--r-green); font-weight: 600; }
-    .cat-badge {
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      color: #f8f5ec;
-    }
-    .preset-desc {
-      margin-bottom: 14px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-    .pipeline-bar {
       font-size: 11.5px;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--r-amber);
-      margin-bottom: 14px;
+      line-height: 1.48;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 205px;
     }
 
-    footer {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      font-size: 11.5px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+    /* Responsive fallback for narrow screens */
+    @media (max-width: 920px) {
+      body { overflow: auto; }
+      .desktop {
+        height: auto;
+        overflow: visible;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .icon-dock {
+        position: static;
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .os-win {
+        position: static !important;
+        width: 100% !important;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="retro-ribbon" aria-hidden="true">
-    <span></span><span></span><span></span><span></span>
-  </div>
-
-  <div class="wrap">
-    <nav class="menubar">
-      <a class="brand" href="#">
+  <header class="sysbar">
+    <div class="sys-left">
+      <span class="sys-brand">
         <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="6" y="6" width="52" height="52" stroke="currentColor" stroke-width="3"/>
-          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="currentColor" stroke-width="3"/>
-          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#2d7a47" stroke-width="2.8"/>
-          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#df9a2c" stroke-width="2.4"/>
+          <rect x="6" y="6" width="52" height="52" stroke="currentColor" stroke-width="3.2"/>
+          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="currentColor" stroke-width="3.2"/>
+          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#276942" stroke-width="3"/>
+          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#666" stroke-width="2.4"/>
         </svg>
-        LOAM <span class="brand-ver">// v0.1</span>
-      </a>
-      <div class="menu-links">
-        <a href="#specs">Specs</a>
-        <a href="#presets">Presets</a>
-        <a href="#models">Models</a>
-      </div>
-      <div class="menu-right">
-        <span class="status-led"><span class="led"></span>READY</span>
-        <button class="theme-btn" id="themeBtn" type="button">DARK MODE</button>
-      </div>
-    </nav>
-
-    <div class="win">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">LOAM_WORKSTATION.SYS — MULTI-AGENT HARNESS</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">TTY0</span>
-      </div>
-      <div class="win-body">
-        <div class="hero-grid">
-          <div>
-            <div class="tag-row">
-              <span class="tag t-red">YAML-DRIVEN</span>
-              <span class="tag t-amber">OPEN WEIGHTS</span>
-              <span class="tag t-green">HARD GATES</span>
-              <span class="tag t-blue">~600 LOC</span>
-            </div>
-            <h1>Grow custom AI crews from plain YAML.</h1>
-            <p class="hero-copy">
-              A minimal, inspectable agentic harness with hard deterministic gates,
-              cross-model adversarial review, and 8 built-in plant presets — led by
-              <strong>moss</strong>, your model-agnostic coding CLI.
-            </p>
-            <div class="install-strip">
-              <code id="installCmd">pip install -e . &amp;&amp; moss</code>
-              <button class="btn" id="copyBtn">COPY</button>
-            </div>
-          </div>
-
-          <div class="crt-wrap">
-            <div class="crt-tabs">
-              <div class="crt-tab-group">
-                <button class="crt-tab active" type="button" data-demo="moss">MOSS</button>
-                <button class="crt-tab" type="button" data-demo="nightshade">NIGHTSHADE</button>
-                <button class="crt-tab" type="button" data-demo="foxglove">FOXGLOVE</button>
-              </div>
-              <span style="font-size:10px;color:#557a5e;letter-spacing:0.08em;">LIVE DEMO</span>
-            </div>
-            <div class="crt" id="heroCrt"></div>
-          </div>
-        </div>
-      </div>
+        LOAM OS
+      </span>
+      <button class="menu-btn" type="button" data-open="winReadme">README</button>
+      <button class="menu-btn" type="button" data-open="winTerminal">Terminal</button>
+      <button class="menu-btn" type="button" data-open="winInspector">Cartridges</button>
+      <button class="menu-btn" type="button" data-open="winModels">Models</button>
     </div>
-
-    <div class="win" id="specs">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">ARCHITECTURE // HARD VERIFICATION</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MOD 01–03</span>
-      </div>
-      <div class="win-body">
-        <div class="spec-grid">
-          <div class="spec-box c1">
-            <div class="spec-idx">MODULE 01</div>
-            <h3>Deterministic Gates</h3>
-            <p>Wire <code>pytest</code>, <code>node --check</code> (with exact HTML line snippets), or JSON validators directly into any stage. Failures automatically loop back to the builder.</p>
-          </div>
-          <div class="spec-box c2">
-            <div class="spec-idx">MODULE 02</div>
-            <h3>4 Stage Primitives</h3>
-            <p>Compose any workflow from <code>single</code>, <code>debate</code>, <code>gate</code>, and <code>parallel_review</code> in a 30-line YAML file — zero boilerplate Python.</p>
-          </div>
-          <div class="spec-box c3">
-            <div class="spec-idx">MODULE 03</div>
-            <h3>Sandboxed &amp; Traceable</h3>
-            <p>Strict workspace path boundaries, colored unified diffs, read-only <code>spawn_subagent</code> helpers, and full <code>trace.jsonl</code> logs on every run.</p>
-          </div>
-        </div>
-      </div>
+    <div class="sys-right">
+      <button class="menu-btn" id="themeBtn" type="button">Dark</button>
+      <span class="sys-clock" id="sysClock">21:30</span>
     </div>
+  </header>
 
-    <div class="win" id="presets">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">CARTRIDGE BAY // 8 BUILT-IN PLANT PRESETS</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">YAML</span>
-      </div>
-      <div class="win-body">
-        <div class="preset-tabs" id="presetTabs"></div>
-        <div class="preset-meta">
-          <span class="preset-cmd" id="detailCmd"></span>
-          <span class="cat-badge" id="detailCat"></span>
-        </div>
-        <p class="preset-desc" id="detailDesc"></p>
-        <div class="pipeline-bar" id="detailStages"></div>
-        <div class="crt"><button class="crt-copy" id="yamlCopyBtn" type="button">COPY YAML</button><span id="detailYaml"></span></div>
-      </div>
-    </div>
+  <main class="desktop" id="desktop">
+    <!-- Desktop Plant Icons -->
+    <aside class="icon-dock" id="iconDock" aria-label="Built-in Plant Presets"></aside>
 
-    <div class="win" id="models">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">MODEL ROUTER // OPEN WEIGHTS &amp; MIX-AND-MATCH</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MULTI-LLM</span>
+    <!-- Window 1: README / Welcome -->
+    <section class="os-win" id="winReadme" style="top: 22px; left: 26px; width: 470px; z-index: 10;">
+      <div class="os-bar">
+        <button class="os-close" type="button" title="Close" aria-label="Close README"></button>
+        <div class="os-stripes"><span class="os-title">LOAM — README.TXT</span></div>
       </div>
-      <div class="win-body">
-        <p class="hero-copy" style="margin-bottom: 16px;">
-          Run 100% locally on Ollama / LM Studio / vLLM, or mix different model families per role so your read-only auditor never shares your builder's blind spots.
+      <div class="os-body">
+        <h1 class="readme-h1">Grow custom AI crews from plain YAML.</h1>
+        <p class="readme-p">
+          <strong>Loam</strong> is a minimal, model-agnostic multi-agent harness (~600 LOC) with
+          hard deterministic gates, cross-model adversarial review, and 8 built-in plant presets.
+          Click any icon on the desktop to inspect its YAML cartridge.
         </p>
-        <div class="crt"><button class="crt-copy" id="mixCopyBtn" type="button">COPY</button><span id="mixCode"><span class="crt-dim"># 100% local &amp; free via Ollama</span>
-<span class="crt-amber">$</span> moss --model ollama/qwen2.5-coder:32b
-
-<span class="crt-dim"># Cross-model adversarial coding + review crew</span>
-<span class="crt-amber">$</span> moss "refactor auth middleware" --test-cmd "pytest" \
-    --agent-model <span class="crt-cyan">coder</span>=ollama/qwen2.5-coder:32b \
-    --agent-model <span class="crt-cyan">reviewer</span>=openrouter/mistralai/mistral-large-4-0 \
-    --agent-model <span class="crt-cyan">security</span>=openrouter/deepseek/deepseek-v3.2</span></div>
+        <div class="install-row">
+          <code id="installCmd">pip install -e . &amp;&amp; moss</code>
+          <button class="bevel-btn primary" id="copyBtn" type="button">Copy</button>
+        </div>
+        <div class="mini-specs">
+          <div><b>GATES</b>pytest &amp; node --check</div>
+          <div><b>STAGES</b>single · debate · review</div>
+          <div><b>MODELS</b>Ollama · OpenRouter · Any</div>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <footer>
-      <span>LOAM HARNESS // BRANCH: DESIGN/RETRO</span>
-      <span>MIT · LITELLM · PLAIN YAML</span>
-    </footer>
-  </div>
+    <!-- Window 2: Interactive CRT Terminal -->
+    <section class="os-win" id="winTerminal" style="top: 295px; left: 52px; width: 520px; z-index: 12;">
+      <div class="os-bar">
+        <button class="os-close" type="button" title="Close" aria-label="Close Terminal"></button>
+        <div class="os-stripes"><span class="os-title">MOSS — LIVE TERMINAL (TTY0)</span></div>
+      </div>
+      <div class="os-body">
+        <div class="crt-tabs">
+          <button class="crt-tab active" type="button" data-demo="moss">MOSS</button>
+          <button class="crt-tab" type="button" data-demo="nightshade">NIGHTSHADE</button>
+          <button class="crt-tab" type="button" data-demo="foxglove">FOXGLOVE</button>
+        </div>
+        <div class="crt" id="heroCrt"></div>
+      </div>
+    </section>
+
+    <!-- Window 3: Cartridge Inspector -->
+    <section class="os-win" id="winInspector" style="top: 46px; left: 520px; width: 410px; z-index: 11;">
+      <div class="os-bar">
+        <button class="os-close" type="button" title="Close" aria-label="Close Inspector"></button>
+        <div class="os-stripes"><span class="os-title">CARTRIDGE INSPECTOR</span></div>
+      </div>
+      <div class="os-body">
+        <div class="insp-head">
+          <span class="insp-name" id="inspName">moss.yaml</span>
+          <span class="insp-cat" id="inspCat">CODING</span>
+        </div>
+        <div class="insp-cmd" id="inspCmd"></div>
+        <p class="insp-desc" id="inspDesc"></p>
+        <div class="insp-yaml" id="inspYaml"></div>
+        <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+          <button class="bevel-btn" id="yamlCopyBtn" type="button">Copy YAML</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Window 4: Model Router (opened via top menu) -->
+    <section class="os-win hidden" id="winModels" style="top: 160px; left: 260px; width: 510px; z-index: 15;">
+      <div class="os-bar">
+        <button class="os-close" type="button" title="Close" aria-label="Close Models"></button>
+        <div class="os-stripes"><span class="os-title">MODEL ROUTER — OPEN WEIGHTS &amp; MIX</span></div>
+      </div>
+      <div class="os-body">
+        <p class="readme-p">
+          Run 100% locally on Ollama / LM Studio / vLLM, or mix different model families per role
+          so your read-only auditor never shares your builder's blind spots.
+        </p>
+        <div class="insp-yaml" id="mixCode"># 100% local &amp; free via Ollama
+$ moss --model ollama/qwen2.5-coder:32b
+
+# Cross-model coding + adversarial review
+$ moss "refactor auth middleware" --test-cmd "pytest" \
+    --agent-model coder=ollama/qwen2.5-coder:32b \
+    --agent-model reviewer=openrouter/mistralai/mistral-large-4-0 \
+    --agent-model security=openrouter/deepseek/deepseek-v3.2</div>
+        <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+          <button class="bevel-btn" id="mixCopyBtn" type="button">Copy Commands</button>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script>
     const PRESETS = [
       {
-        name: 'moss',
-        category: 'CODING',
-        color: '#2d7a47',
+        name: 'moss', glyph: 'MS', category: 'CODING',
         cmd: '$ moss "add input validation" --test-cmd pytest',
-        desc: 'Interactive coding REPL and multi-stage coding crew. Implements changes with diff previews, runs your deterministic test gate, then audits with read-only Reviewer & Security agents.',
-        stages: 'PIPELINE: implement (single) -> tests (gate) -> audit (parallel_review)',
+        desc: 'Interactive coding REPL and multi-stage coding crew: Coder -> Test Gate -> read-only Reviewer & Security.',
         yaml: `name: moss
 workspace: cwd
 interactive_agent: coder
@@ -688,12 +589,9 @@ stages:
     approve_marker: APPROVED`
       },
       {
-        name: 'nightshade',
-        category: 'SECURITY',
-        color: '#d1492f',
+        name: 'nightshade', glyph: 'NS', category: 'SECURITY',
         cmd: '$ loam nightshade',
-        desc: 'Read-only Application Security & Architecture Auditor inspecting your current git diff for injection, path traversal, auth bypasses, and logic regressions.',
-        stages: 'PIPELINE: audit (parallel_review, read-only)',
+        desc: 'Strictly read-only Security & Architecture Auditor inspecting your current git diff for bugs and vulnerabilities.',
         yaml: `name: nightshade
 workspace: cwd
 stages:
@@ -704,12 +602,9 @@ stages:
     max_rounds: 1`
       },
       {
-        name: 'aster',
-        category: 'DATA',
-        color: '#2b679e',
+        name: 'aster', glyph: 'AS', category: 'DATA',
         cmd: '$ loam aster data/sales.csv -y',
-        desc: 'Drop any CSV and get a standalone offline interactive web app: PM + Data Scientist debate format, crunch real Python numbers into model.json, design index.html, and pass node --check + QA.',
-        stages: 'PIPELINE: discovery (debate) -> analyze (single) -> design (single) -> qa_review (html_js)',
+        desc: 'CSV -> Standalone interactive web app crew: PM <-> DS debate -> Python analysis -> Designer -> node --check + QA.',
         yaml: `name: aster
 workspace: run_dir
 input_mode: csv
@@ -722,7 +617,6 @@ stages:
   - id: analyze
     type: single
     agent: ds
-    required_files: [analysis.md, model.json]
   - id: design
     type: single
     agent: designer
@@ -730,16 +624,12 @@ stages:
   - id: qa_review
     type: parallel_review
     agents: [reviewer]
-    fixer_agent: designer
     validator: html_js`
       },
       {
-        name: 'foxglove',
-        category: 'PERSONAL-DATA',
-        color: '#7d4580',
-        cmd: '$ loam foxglove data/apple_health_daily.csv -y',
-        desc: 'Personal Data & Life-Log Studio for Apple Health, Spotify, Netflix, or financial exports. Crafts an interactive multi-year story instead of a dry BI dashboard.',
-        stages: 'PIPELINE: story_arc (debate) -> analyze (single) -> build_story (single) -> qa_review (html_js)',
+        name: 'foxglove', glyph: 'FG', category: 'PERSONAL',
+        cmd: '$ loam foxglove apple_health_daily.csv -y',
+        desc: 'Personal Data & Life-Log Studio for Apple Health, Spotify, or Netflix exports -> warm interactive story.',
         yaml: `name: foxglove
 workspace: run_dir
 input_mode: csv
@@ -762,12 +652,9 @@ stages:
     validator: html_js`
       },
       {
-        name: 'sage',
-        category: 'RESEARCH',
-        color: '#c4831b',
+        name: 'sage', glyph: 'SG', category: 'RESEARCH',
         cmd: '$ loam sage "compare sqlite vs duckdb"',
-        desc: 'Deep Research & Fact-Check crew pairing a Lead Researcher with a Skeptic before synthesizing a citation-backed brief.',
-        stages: 'PIPELINE: research_debate (debate) -> synthesize (single)',
+        desc: 'Deep Research & Fact-Check crew: Lead Researcher <-> Skeptic debate -> citation-backed brief.md.',
         yaml: `name: sage
 workspace: run_dir
 stages:
@@ -782,12 +669,9 @@ stages:
     required_files: [brief.md]`
       },
       {
-        name: 'gorse',
-        category: 'TESTING',
-        color: '#257c7c',
-        cmd: '$ loam gorse "cover edge cases in parser.py" --test-cmd pytest',
-        desc: 'Scouts untested code paths, writes deterministic tests, loops until your test gate passes, and reviews assertion quality.',
-        stages: 'PIPELINE: scout_gaps (single) -> write_tests (single) -> test_gate (shell) -> qa_review',
+        name: 'gorse', glyph: 'GR', category: 'TESTING',
+        cmd: '$ loam gorse "cover edge cases" --test-cmd pytest',
+        desc: 'Test-Writer & QA crew: Scouts untested paths -> writes deterministic tests -> loops until pytest passes.',
         yaml: `name: gorse
 workspace: cwd
 stages:
@@ -804,12 +688,9 @@ stages:
     on_fail: { loop_to: write_tests, max_retries: 2 }`
       },
       {
-        name: 'bramble',
-        category: 'MAINTENANCE',
-        color: '#6b752d',
-        cmd: '$ loam bramble "migrate v1 config to v2" --test-cmd pytest',
-        desc: 'Maps every impacted call site across a codebase, applies clean incremental edits, verifies tests, and checks for missed references.',
-        stages: 'PIPELINE: map (single) -> migrate (single) -> verify (shell) -> review (parallel_review)',
+        name: 'bramble', glyph: 'BR', category: 'MIGRATE',
+        cmd: '$ loam bramble "migrate v1 to v2" --test-cmd pytest',
+        desc: 'Codebase Migration & Docs Crawler: Maps call sites -> applies clean edits -> test gate -> diff review.',
         yaml: `name: bramble
 workspace: cwd
 stages:
@@ -822,18 +703,12 @@ stages:
   - id: verify
     type: gate
     validator: shell
-    command: "{test_cmd}"
-  - id: review
-    type: parallel_review
-    agents: [reviewer]`
+    command: "{test_cmd}"`
       },
       {
-        name: 'reed',
-        category: 'WRITING',
-        color: '#9e5230',
+        name: 'reed', glyph: 'RD', category: 'WRITING',
         cmd: '$ loam reed "write RFC for plugin hooks"',
-        desc: 'Editorial & Spec crew pairing an Outliner with a ruthless Editor before drafting and copy-checking the final piece.',
-        stages: 'PIPELINE: editorial_meeting (debate) -> draft (single) -> editorial_review (parallel_review)',
+        desc: 'Writing & Editorial crew: Outliner <-> Harsh Editor debate -> Drafter -> Copy/Fact Reviewer.',
         yaml: `name: reed
 workspace: run_dir
 stages:
@@ -845,97 +720,128 @@ stages:
   - id: draft
     type: single
     agent: drafter
-    required_files: [draft.md]
-  - id: editorial_review
-    type: parallel_review
-    agents: [checker]
-    fixer_agent: drafter`
+    required_files: [draft.md]`
       }
     ];
 
-    const tabsEl = document.getElementById('presetTabs');
-    const cmdEl = document.getElementById('detailCmd');
-    const catEl = document.getElementById('detailCat');
-    const descEl = document.getElementById('detailDesc');
-    const stagesEl = document.getElementById('detailStages');
-    const yamlEl = document.getElementById('detailYaml');
+    // Window z-index focus & dragging
+    let topZ = 20;
+    function focusWin(win) {
+      win.classList.remove('hidden');
+      topZ += 1;
+      win.style.zIndex = String(topZ);
+    }
 
-    function selectPreset(i) {
+    document.querySelectorAll('.os-win').forEach((win) => {
+      win.addEventListener('mousedown', () => focusWin(win));
+      const closeBtn = win.querySelector('.os-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          win.classList.add('hidden');
+        });
+      }
+      const bar = win.querySelector('.os-bar');
+      bar.addEventListener('mousedown', (e) => {
+        if (e.target === closeBtn || window.innerWidth <= 920) return;
+        focusWin(win);
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const rect = win.getBoundingClientRect();
+        const origLeft = rect.left;
+        const origTop = rect.top - 32;
+        function onMove(ev) {
+          win.style.left = Math.max(4, origLeft + (ev.clientX - startX)) + 'px';
+          win.style.top = Math.max(4, origTop + (ev.clientY - startY)) + 'px';
+        }
+        function onUp() {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        }
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    });
+
+    document.querySelectorAll('[data-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.open);
+        if (target) focusWin(target);
+      });
+    });
+
+    // Desktop icons -> Cartridge Inspector
+    const dock = document.getElementById('iconDock');
+    const inspName = document.getElementById('inspName');
+    const inspCat = document.getElementById('inspCat');
+    const inspCmd = document.getElementById('inspCmd');
+    const inspDesc = document.getElementById('inspDesc');
+    const inspYaml = document.getElementById('inspYaml');
+
+    function selectPreset(i, openWin) {
       const p = PRESETS[i];
-      document.querySelectorAll('.tab-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
-      cmdEl.textContent = p.cmd;
-      catEl.textContent = p.category;
-      catEl.style.background = p.color;
-      descEl.textContent = p.desc;
-      stagesEl.textContent = p.stages;
-      yamlEl.textContent = p.yaml;
+      document.querySelectorAll('.desk-icon').forEach((el, idx) => el.classList.toggle('selected', idx === i));
+      inspName.textContent = p.name + '.yaml';
+      inspCat.textContent = p.category;
+      inspCmd.textContent = p.cmd;
+      inspDesc.textContent = p.desc;
+      inspYaml.textContent = p.yaml;
+      if (openWin) focusWin(document.getElementById('winInspector'));
     }
 
     PRESETS.forEach((p, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'tab-btn';
-      btn.innerHTML = `<span class="tab-dot" style="background:${p.color}"></span>${String(idx + 1).padStart(2, '0')} ${p.name.toUpperCase()}`;
-      btn.addEventListener('click', () => selectPreset(idx));
-      tabsEl.appendChild(btn);
+      btn.type = 'button';
+      btn.className = 'desk-icon';
+      btn.innerHTML = `<span class="icon-glyph">${p.glyph}</span><span class="icon-lbl">${p.name}</span>`;
+      btn.addEventListener('click', () => selectPreset(idx, true));
+      dock.appendChild(btn);
     });
-    selectPreset(0);
+    selectPreset(0, false);
 
-    function wireCopy(btnId, textFn, label) {
-      const btn = document.getElementById(btnId);
-      btn.addEventListener('click', () => {
-        navigator.clipboard.writeText(textFn());
-        btn.textContent = 'OK!';
-        setTimeout(() => (btn.textContent = label), 1400);
-      });
-    }
-    wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'COPY');
-    wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
-    wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
-
-    // Interactive CRT hero demo switcher
+    // Interactive CRT Demos
     const DEMOS = {
       moss: [
-        '<span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON  //  LITELLM</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '          <span class="crt-cyan">·        ✦              ·</span>',
-        '              /\\               /\\',
-        '        /\\   /  \\    /\\       /  \\   /\\',
-        '   /\\  /  \\_/    \\__/  \\  /\\_/    \\_/  \\',
-        '  /  \\/  ♣   ✿   ♣    ✿ \\/   ♣    ✿   ♣ \\',
-        ' <span class="crt-amber">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>',
+        '<span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON</span>',
+        '<span class="crt-dim">──────────────────────────────────────────</span>',
+        '         <span class="crt-cyn">·       ✦             ·</span>',
+        '             /\\              /\\',
+        '       /\\   /  \\    /\\      /  \\   /\\',
+        '  /\\  /  \\_/    \\__/  \\ /\\_/    \\_/  \\',
+        ' /  \\/  ♣   ✿   ♣   ✿ \\/  ♣    ✿   ♣ \\',
+        '<span class="crt-amb">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>',
         '',
-        '<span class="crt-amber">MOSS&gt;</span> /crew add rate limiting with unit tests',
-        '<span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files',
-        '<span class="crt-cyan">[gate: pytest]</span> PASS (14 passed in 0.39s)',
+        '<span class="crt-amb">MOSS&gt;</span> /crew add rate limiting with tests',
+        '<span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> 2 files',
+        '<span class="crt-cyn">[gate: pytest]</span> PASS (14 passed in 0.38s)',
         '[reviewer | mistral-large] APPROVED',
         '[security | deepseek-v3.2] APPROVED',
-        '<span class="crt-amber">MOSS&gt;</span> <span class="cursor"></span>'
+        '<span class="crt-amb">MOSS&gt;</span> <span class="cursor"></span>'
       ],
       nightshade: [
-        '<span class="crt-dim">LOAM OS 0.1  //  NIGHTSHADE  //  READ-ONLY AUDIT</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '<span class="crt-amber">$</span> loam nightshade',
-        '<span class="crt-dim">[sandbox]</span> write_file=OFF edit_file=OFF shell=OFF',
-        '<span class="crt-cyan">[git]</span> inspecting 3 modified files (+142 / -19)...',
-        '<span class="crt-red">[HIGH]</span> auth/session.py:84 — timing leak (use hmac.compare_digest)',
-        '<span class="crt-amber">[MED ]</span> api/upload.py:41  — unvalidated filename path join',
-        '<span class="crt-dim">[reviewer | mistral-large]</span> 0 regressions, 1 missing test',
-        '<span class="crt-red">[AUDIT]</span> REJECTED — 2 fixes required before merge',
-        '<span class="crt-amber">NIGHTSHADE&gt;</span> <span class="cursor"></span>'
+        '<span class="crt-dim">LOAM OS 0.1 // NIGHTSHADE // READ-ONLY</span>',
+        '<span class="crt-dim">──────────────────────────────────────────</span>',
+        '<span class="crt-amb">$</span> loam nightshade',
+        '<span class="crt-dim">[sandbox]</span> write=OFF edit=OFF shell=OFF',
+        '<span class="crt-cyn">[git]</span> 3 files modified (+142 / -19)',
+        '<span class="crt-red">[HIGH]</span> auth/session.py:84 timing leak',
+        '<span class="crt-amb">[MED ]</span> api/upload.py:41 unvalidated path',
+        '<span class="crt-red">[AUDIT]</span> REJECTED — 2 fixes required',
+        '<span class="crt-amb">NIGHTSHADE&gt;</span> <span class="cursor"></span>'
       ],
       foxglove: [
-        '<span class="crt-dim">LOAM OS 0.1  //  FOXGLOVE  //  PERSONAL DATA STUDIO</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '<span class="crt-amber">$</span> loam foxglove data/apple_health_daily.csv -y',
-        '<span class="crt-cyan">[preview]</span> 1,517 days · 32 cols · 2022-10-15 -> 2026-12-09',
-        '<span class="crt-dim">[debate ]</span> Storyteller <-> DS -> SPEC_LOCKED ("Four Years of You")',
-        '<span class="crt-dim">[analyze]</span> wrote analyze.py -> analysis.md + model.json (65 KB)',
-        '<span class="crt-dim">[design ]</span> built standalone offline index.html + MODEL_DATA',
-        '<span class="crt-cyan">[gate: node --check]</span> PASS — 0 syntax errors (436 lines)',
+        '<span class="crt-dim">LOAM OS 0.1 // FOXGLOVE // PERSONAL DATA</span>',
+        '<span class="crt-dim">──────────────────────────────────────────</span>',
+        '<span class="crt-amb">$</span> loam foxglove apple_health_daily.csv -y',
+        '<span class="crt-cyn">[preview]</span> 1,517 days · 32 cols',
+        '<span class="crt-dim">[debate ]</span> Storyteller <-> DS -> SPEC_LOCKED',
+        '<span class="crt-dim">[analyze]</span> analysis.md + model.json (65 KB)',
+        '<span class="crt-cyn">[gate: node --check]</span> PASS (436 lines)',
         '[qa reviewer] APPROVED',
-        '<span class="crt-amber">READY&gt;</span> open runs/foxglove_apple_health/index.html <span class="cursor"></span>'
+        '<span class="crt-amb">READY&gt;</span> open index.html <span class="cursor"></span>'
       ]
     };
+
     const heroCrt = document.getElementById('heroCrt');
     let demoTimer = null;
     function playDemo(key) {
@@ -943,34 +849,46 @@ stages:
       document.querySelectorAll('.crt-tab').forEach((b) => b.classList.toggle('active', b.dataset.demo === key));
       const lines = DEMOS[key] || DEMOS.moss;
       heroCrt.innerHTML = '';
-      let idx = 0;
+      let i = 0;
       demoTimer = setInterval(() => {
-        heroCrt.innerHTML += (idx === 0 ? '' : '\n') + lines[idx];
-        idx++;
-        if (idx >= lines.length) {
-          clearInterval(demoTimer);
-          demoTimer = null;
-        }
+        heroCrt.innerHTML += (i === 0 ? '' : '\n') + lines[i];
+        i++;
+        if (i >= lines.length) { clearInterval(demoTimer); demoTimer = null; }
       }, 80);
     }
-    document.querySelectorAll('.crt-tab').forEach((btn) => {
-      btn.addEventListener('click', () => playDemo(btn.dataset.demo));
-    });
+    document.querySelectorAll('.crt-tab').forEach((b) => b.addEventListener('click', () => playDemo(b.dataset.demo)));
     playDemo('moss');
 
-    // Dark / Light mode toggle with localStorage persistence
+    // Copy buttons
+    function wireCopy(id, getText, label) {
+      const btn = document.getElementById(id);
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(getText());
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = label), 1300);
+      });
+    }
+    wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'Copy');
+    wireCopy('yamlCopyBtn', () => inspYaml.textContent, 'Copy YAML');
+    wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'Copy Commands');
+
+    // Theme switch
     const root = document.documentElement;
     const themeBtn = document.getElementById('themeBtn');
-    function applyTheme(t) {
-      root.setAttribute('data-theme', t);
-      themeBtn.textContent = t === 'dark' ? 'LIGHT MODE' : 'DARK MODE';
-      try { localStorage.setItem('loam-retro-theme', t); } catch (_) {}
-    }
-    const saved = (() => { try { return localStorage.getItem('loam-retro-theme'); } catch (_) { return null; } })();
-    applyTheme(saved === 'dark' ? 'dark' : 'light');
     themeBtn.addEventListener('click', () => {
-      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      const next = root.getAttribute('data-theme') === 'dark' ? 'classic' : 'dark';
+      root.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'dark' ? 'Classic' : 'Dark';
     });
+
+    // Live menu bar clock
+    function tickClock() {
+      const d = new Date();
+      document.getElementById('sysClock').textContent =
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+    tickClock();
+    setInterval(tickClock, 15000);
   </script>
 </body>
 </html>
