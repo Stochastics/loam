@@ -73,7 +73,14 @@
       user-select: none;
     }
 
-    /* 4 switchable retro desktop wallpaper textures */
+    /* 5 switchable retro desktop wallpaper textures */
+    body[data-bg="retro84"] {
+      background-color: #1f3340;
+      background-image: url("assets/loam_retro_1984.jpg");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
     body[data-bg="topo"] {
       background-color: #253647;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1.1'%3E%3Cpath d='M0 40 C 60 10, 120 70, 180 40 C 210 25, 225 32, 240 40'/%3E%3Cpath d='M0 80 C 60 50, 120 110, 180 80 C 210 65, 225 72, 240 80'/%3E%3Cpath d='M0 120 C 60 90, 120 150, 180 120 C 210 105, 225 112, 240 120'/%3E%3Cpath d='M0 160 C 60 130, 120 190, 180 160 C 210 145, 225 152, 240 160'/%3E%3Cpath d='M0 200 C 60 170, 120 230, 180 200 C 210 185, 225 192, 240 200'/%3E%3Ccircle cx='120' cy='120' r='26' stroke-opacity='0.09'/%3E%3Ccircle cx='120' cy='120' r='48' stroke-opacity='0.06'/%3E%3C/g%3E%3C/svg%3E");
@@ -519,7 +526,7 @@
     }
   </style>
 </head>
-<body data-bg="topo">
+<body data-bg="retro84">
   <header class="sysbar">
     <div class="sys-left">
       <span class="sys-brand">
@@ -537,7 +544,7 @@
       <button class="menu-btn" type="button" data-open="winModels">Models</button>
     </div>
     <div class="sys-right">
-      <button class="menu-btn" id="bgBtn" type="button">BG: Topo</button>
+      <button class="menu-btn" id="bgBtn" type="button">BG: 1984</button>
       <button class="menu-btn" id="themeBtn" type="button">Dark</button>
       <span class="sys-clock" id="sysClock">21:30</span>
     </div>
@@ -955,6 +962,7 @@ stages:
 
     // Desktop wallpaper texture switcher
     const BGS = [
+      { id: 'retro84', label: 'BG: 1984' },
       { id: 'topo', label: 'BG: Topo' },
       { id: 'linen', label: 'BG: Linen' },
       { id: 'cad', label: 'BG: Blueprint' },
