@@ -10,40 +10,50 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <style>
     :root, [data-theme="classic"] {
-      --desk-a: #243831;
-      --desk-b: #1e302a;
-      --win-bg: #e4e4df;
-      --win-inner: #f2f2ee;
+      --desk-a: #2c3e50;
+      --desk-b: #243342;
+      --win-bg: #e8e9ec;
+      --win-inner: #f7f8fa;
       --bevel-hi: #ffffff;
-      --bevel-lo: #8d8e88;
-      --ink: #121413;
-      --muted: #525753;
-      --bar-bg: #d9dad4;
-      --bar-stripe: #b9bbb4;
-      --accent: #276942;
+      --bevel-lo: #8d9299;
+      --ink: #131518;
+      --muted: #535861;
+      --bar-bg: #dcdde2;
+      --bar-stripe: #b9bcc4;
+      --accent: #1e6fa3;
       --accent-ink: #ffffff;
-      --crt-bg: #0c120e;
+      --p-blue: #1b85b8;
+      --p-green: #5a9e4b;
+      --p-yellow: #f0be2d;
+      --p-orange: #e67824;
+      --p-red: #d63638;
+      --crt-bg: #0c1012;
       --crt-fg: #7bf297;
-      --crt-dim: #468355;
+      --crt-dim: #4a835a;
       --crt-amber: #f2be5c;
       --crt-cyan: #67d6e6;
       --crt-red: #f06556;
     }
 
     [data-theme="dark"] {
-      --desk-a: #101413;
-      --desk-b: #0b0e0d;
-      --win-bg: #1d2120;
-      --win-inner: #151817;
-      --bevel-hi: #343b39;
-      --bevel-lo: #080a09;
-      --ink: #eceee9;
-      --muted: #939b96;
-      --bar-bg: #252b29;
-      --bar-stripe: #353d3b;
-      --accent: #4aa86d;
-      --accent-ink: #0b100d;
-      --crt-bg: #080c09;
+      --desk-a: #121418;
+      --desk-b: #0c0e11;
+      --win-bg: #1c1f24;
+      --win-inner: #14171b;
+      --bevel-hi: #343942;
+      --bevel-lo: #07080a;
+      --ink: #eef0f4;
+      --muted: #939aa6;
+      --bar-bg: #242830;
+      --bar-stripe: #353b46;
+      --accent: #3d93cc;
+      --accent-ink: #0a0d10;
+      --p-blue: #2396cc;
+      --p-green: #64ad54;
+      --p-yellow: #f5c942;
+      --p-orange: #ed8434;
+      --p-red: #e04648;
+      --crt-bg: #080b0c;
       --crt-fg: #82f59d;
       --crt-dim: #4a8f5b;
       --crt-amber: #f5c465;
@@ -125,12 +135,44 @@
       padding: 0 8px;
     }
 
+    /* Polaroid 5-band spectrum stripe */
+    .polaroid-strip {
+      position: fixed;
+      top: 32px;
+      left: 0;
+      right: 0;
+      height: 5px;
+      z-index: 999;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border-bottom: 1px solid #000;
+    }
+    .polaroid-strip span:nth-child(1) { background: var(--p-blue); }
+    .polaroid-strip span:nth-child(2) { background: var(--p-green); }
+    .polaroid-strip span:nth-child(3) { background: var(--p-yellow); }
+    .polaroid-strip span:nth-child(4) { background: var(--p-orange); }
+    .polaroid-strip span:nth-child(5) { background: var(--p-red); }
+
+    .polaroid-badge {
+      display: flex;
+      height: 6px;
+      width: 110px;
+      margin-bottom: 12px;
+      border: 1px solid #000;
+    }
+    .polaroid-badge span { flex: 1; }
+    .polaroid-badge span:nth-child(1) { background: var(--p-blue); }
+    .polaroid-badge span:nth-child(2) { background: var(--p-green); }
+    .polaroid-badge span:nth-child(3) { background: var(--p-yellow); }
+    .polaroid-badge span:nth-child(4) { background: var(--p-orange); }
+    .polaroid-badge span:nth-child(5) { background: var(--p-red); }
+
     /* Desktop Workspace */
     .desktop {
       position: relative;
       width: 100%;
-      height: calc(100vh - 32px);
-      margin-top: 32px;
+      height: calc(100vh - 37px);
+      margin-top: 37px;
       overflow: hidden;
     }
 
@@ -160,7 +202,7 @@
     }
     .desk-icon:hover .icon-glyph,
     .desk-icon.selected .icon-glyph {
-      outline: 2px solid #7bf297;
+      outline: 2px solid var(--p-yellow);
       outline-offset: 2px;
     }
     .desk-icon.selected .icon-lbl {
@@ -472,6 +514,7 @@
       <span class="sys-clock" id="sysClock">21:30</span>
     </div>
   </header>
+  <div class="polaroid-strip" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
 
   <main class="desktop" id="desktop">
     <!-- Desktop Plant Icons -->
@@ -484,6 +527,7 @@
         <div class="os-stripes"><span class="os-title">LOAM — README.TXT</span></div>
       </div>
       <div class="os-body">
+        <div class="polaroid-badge" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
         <h1 class="readme-h1">Grow custom AI crews from plain YAML.</h1>
         <p class="readme-p">
           <strong>Loam</strong> is a minimal, model-agnostic multi-agent harness (~600 LOC) with
