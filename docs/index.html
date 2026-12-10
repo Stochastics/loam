@@ -1759,25 +1759,47 @@ stages:
       }
 
       let userStopped = false;
+      let loadPromise = null;
+      let gestureArmed = false;
+
+      function ensureLoaded() {
+        if (!loadPromise) {
+          loadPromise = loadInstruments().catch((err) => {
+            loading = false;
+            loadPromise = null;
+            throw err;
+          });
+        }
+        return loadPromise;
+      }
 
       async function startJazz(fromAuto) {
-        if (loading || playing) return;
+        if (playing) return;
+        // Unlock AudioContext synchronously if we already have one and this is a user gesture
+        if (!fromAuto && ac && ac.state === 'suspended') {
+          ac.resume().catch(() => {});
+        }
         try {
-          const ok = await loadInstruments();
+          const ok = await ensureLoaded();
           if (!ok) { btn.textContent = '♪ 8s JAZZ: OFF'; return; }
         } catch (err) {
-          loading = false;
           btn.textContent = '♪ 8s JAZZ: OFF';
           readout.textContent = 'LOAD ERR';
           return;
         }
+        if (userStopped || playing) return;
         if (ac.state === 'suspended') {
-          try { await ac.resume(); } catch (_) {}
+          if (fromAuto) {
+            // Never await ac.resume() without a user gesture (browsers hang the promise forever)
+            ac.resume().catch(() => {});
+            await new Promise((r) => setTimeout(r, 80));
+          } else {
+            try { await ac.resume(); } catch (_) {}
+          }
         }
         if (ac.state !== 'running') {
-          // Browser blocked autoplay before user gesture; wait for first tap/click
           btn.textContent = '♪ 8s JAZZ: READY';
-          if (fromAuto) armGestureAutoStart();
+          armGestureAutoStart();
           return;
         }
         playing = true;
@@ -1804,26 +1826,33 @@ stages:
       }
 
       function armGestureAutoStart() {
+        if (gestureArmed) return;
+        gestureArmed = true;
         const unlock = (e) => {
+          gestureArmed = false;
+          document.removeEventListener('pointerdown', unlock);
+          document.removeEventListener('keydown', unlock);
           if (userStopped || playing) return;
-          if (e && e.target === btn) return; // let btn's own click handler run
+          if (e && e.target === btn) return;
+          if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
           startJazz(false);
         };
-        document.addEventListener('pointerdown', unlock, { once: true });
-        document.addEventListener('keydown', unlock, { once: true });
+        document.addEventListener('pointerdown', unlock);
+        document.addEventListener('keydown', unlock);
       }
 
       btn.addEventListener('click', () => {
-        if (loading) return;
         if (!playing) {
           userStopped = false;
+          if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
           startJazz(false);
         } else {
           stopJazz();
         }
       });
 
-      // Auto-start CH2: LYDIAN on page load (or on first click/tap if browser blocks autoplay)
+      // Preload & auto-start CH2: LYDIAN on page load (starts immediately if allowed, or on first click/key)
+      armGestureAutoStart();
       window.addEventListener('load', () => {
         if (!userStopped && !playing) startJazz(true);
       });
