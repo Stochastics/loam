@@ -956,6 +956,8 @@ stages:
       let rhodes = null;
       let bassInst = null;
       let strings = null;
+      let glock = null;
+      let drumBus = null;
       let loading = false;
       let playing = false;
       let stepTimer = null;
@@ -981,7 +983,7 @@ stages:
       }
 
       async function loadInstruments() {
-        if (rhodes && bassInst && strings) return true;
+        if (rhodes && bassInst && strings && glock) return true;
         if (!window.Soundfont) {
           readout.textContent = 'OFFLINE (NO CDN)';
           return false;
@@ -1026,6 +1028,20 @@ stages:
         stringBus.connect(dry);
         stringBus.connect(wet);
 
+        const glockBus = ac.createGain();
+        glockBus.gain.value = 0.45;
+        glockBus.connect(dry);
+        glockBus.connect(wet);
+
+        // Light 90s PS1 / Gran Turismo breakbeat bus (subtle & tucked in the back)
+        drumBus = ac.createGain();
+        drumBus.gain.value = 0.48;
+        const drumVerb = ac.createGain();
+        drumVerb.gain.value = 0.14;
+        drumBus.connect(dry);
+        drumBus.connect(drumVerb);
+        drumVerb.connect(room.input);
+
         const bassFilter = ac.createBiquadFilter();
         bassFilter.type = 'lowpass';
         bassFilter.frequency.value = 420;
@@ -1035,20 +1051,101 @@ stages:
         bassFilter.connect(bassVerbSend);
         bassVerbSend.connect(room.input);
 
-        [rhodes, bassInst, strings] = await Promise.all([
+        [rhodes, bassInst, strings, glock] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
-          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus })
+          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus }),
+          window.Soundfont.instrument(ac, 'glockenspiel', { soundfont: 'MusyngKite', destination: glockBus })
         ]);
         loading = false;
         return true;
+      }
+
+      // Tight 90s digital sampler breakbeat voices (tucked lightly in the back after bar 8)
+      function playBreakKick(when, vel) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(145, when);
+        osc.frequency.exponentialRampToValueAtTime(48, when + 0.085);
+        g.gain.setValueAtTime(0.32 * vel, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.13);
+        osc.connect(g); g.connect(drumBus);
+        osc.start(when); osc.stop(when + 0.15);
+      }
+
+      function playBreakSnare(when, vel) {
+        const dur = 0.09;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 2400;
+        bp.Q.value = 1.2;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.22 * vel, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        src.connect(bp); bp.connect(g); g.connect(drumBus);
+        src.start(when);
+
+        // Crisp digital body snap
+        const body = ac.createOscillator();
+        const bg = ac.createGain();
+        body.type = 'triangle';
+        body.frequency.setValueAtTime(210, when);
+        body.frequency.exponentialRampToValueAtTime(120, when + 0.045);
+        bg.gain.setValueAtTime(0.11 * vel, when);
+        bg.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
+        body.connect(bg); bg.connect(drumBus);
+        body.start(when); body.stop(when + 0.06);
+      }
+
+      function playBreakHat(when, vel, open) {
+        const dur = open ? 0.12 : 0.032;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const hp = ac.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 7600;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.11 * vel, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        src.connect(hp); hp.connect(g); g.connect(drumBus);
+        src.start(when);
+      }
+
+      function scheduleBreakbeat(now, beat) {
+        const s16 = beat / 4;
+        // Classic 90s Gran Turismo / Liquid-Lounge 16-step breakbeat pattern
+        // Kicks on steps 0, 2, 10 (and light ghost on 14 every other bar)
+        [0, 2, 10].forEach((st, i) => playBreakKick(now + st * s16, i === 1 ? 0.65 : 0.95));
+        // Main snares on 4 & 12, soft ghost snares on 7, 9, 15
+        playBreakSnare(now + 4 * s16, 0.9);
+        playBreakSnare(now + 12 * s16, 0.92);
+        [7, 9, 15].forEach((st) => playBreakSnare(now + st * s16, 0.34));
+        // Shuffling 16th hi-hats with slight swing + open hat on step 14
+        for (let st = 0; st < 16; st++) {
+          const swing = (st % 2 === 1) ? s16 * 0.14 : 0;
+          const isOpen = st === 14;
+          const vel = (st % 4 === 0) ? 0.85 : (st % 2 === 0 ? 0.55 : 0.32);
+          playBreakHat(now + st * s16 + swing, vel, isOpen);
+        }
       }
 
       function scheduleBar() {
         if (!playing || !ac || !rhodes) return;
         const chord = PROGRESSION[barIdx % PROGRESSION.length];
         const nextChord = PROGRESSION[(barIdx + 1) % PROGRESSION.length];
-        readout.textContent = chord.name;
+        const inBreakbeat = barIdx >= PROGRESSION.length;
+        readout.textContent = chord.name + (inBreakbeat ? ' · 🥁' : '');
         const now = ac.currentTime + 0.06;
         const beat = 0.64; // ~94 BPM smooth WeatherStar groove
         const barDur = beat * 4;
@@ -1072,10 +1169,23 @@ stages:
           rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
         }
 
+        // Delicate glockenspiel sparkles on upper chord extensions (every other bar + turnaround)
+        if (glock && (barIdx % 2 === 0 || barIdx % 8 === 7)) {
+          const topExt = chord.notes[chord.notes.length - 1] + 12;
+          const sparkle2 = (chord.mel ? chord.mel[2] : topExt) + 12;
+          glock.play(topExt, now + beat * 1.5, { duration: beat * 1.6, gain: 0.26 });
+          glock.play(sparkle2, now + beat * 3.25, { duration: beat * 1.4, gain: 0.22 });
+        }
+
         // Warm upright bass bumped a hair with a touch of room verb
         bassInst.play(chord.bass, now, { duration: beat * 1.9, gain: 0.50 });
         bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.40 });
         bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.38 });
+
+        // After 1 full 8-bar round, drop in the light 90s videogame digital breakbeat
+        if (inBreakbeat) {
+          scheduleBreakbeat(now, beat);
+        }
 
         barIdx++;
         stepTimer = setTimeout(scheduleBar, barDur * 1000);
@@ -1105,6 +1215,8 @@ stages:
           if (rhodes) rhodes.stop();
           if (bassInst) bassInst.stop();
           if (strings) strings.stop();
+          if (glock) glock.stop();
+          barIdx = 0;
           btn.classList.remove('playing');
           btn.textContent = '♪ 8s JAZZ: OFF';
           readout.textContent = '';
