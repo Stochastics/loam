@@ -368,6 +368,99 @@
     }
     @keyframes blink { 50% { opacity: 0; } }
 
+    /* 4-Slide Broadcast Walkthrough ("How It Works") */
+    .walk-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 780px) { .walk-tabs { grid-template-columns: repeat(2, 1fr); } }
+    .walk-tab {
+      position: relative;
+      text-align: left;
+      padding: 8px 11px 11px;
+      background: rgba(7, 18, 48, 0.72);
+      border: 1.5px solid #3c6fd1;
+      color: var(--ice);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .walk-tab b {
+      display: block;
+      font-family: 'Oswald', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      color: var(--white);
+      text-transform: uppercase;
+    }
+    .walk-tab.active {
+      background: rgba(24, 62, 148, 0.92);
+      border-color: var(--gold);
+    }
+    .walk-tab.active b { color: var(--gold); }
+    .walk-prog {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--gold);
+    }
+    .walk-stage {
+      display: grid;
+      grid-template-columns: 0.9fr 1.25fr;
+      gap: 20px;
+      align-items: stretch;
+      padding: 18px;
+      background: rgba(7, 18, 48, 0.72);
+      border: 1.5px solid #487ee0;
+      min-height: 245px;
+    }
+    @media (max-width: 820px) { .walk-stage { grid-template-columns: 1fr; } }
+    .walk-step-kicker {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      color: var(--gold);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .walk-title {
+      font-family: 'Oswald', sans-serif;
+      font-size: 26px;
+      line-height: 1.1;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 0 #071538;
+    }
+    .walk-copy {
+      color: var(--ice);
+      font-size: 13.5px;
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .walk-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+    }
+    .walk-screen {
+      background: var(--crt-bg);
+      border: 1.5px solid #2b6e44;
+      padding: 15px 17px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--matrix);
+      text-shadow: 0 0 5px rgba(94, 242, 132, 0.18);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
     /* Extended Forecast Grid (8 Presets) */
     .forecast-grid {
       display: grid;
@@ -583,6 +676,34 @@
             </div>
             <div class="feed-screen" id="feedScreen"></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ws-panel" id="walkthrough">
+      <div class="ws-bar">
+        <span>HOW IT WORKS // 4-STEP BROADCAST WALKTHROUGH</span>
+        <span class="bar-meta" id="walkStatus">AUTO-PLAY · SLIDE 1 OF 4</span>
+      </div>
+      <div class="ws-body">
+        <div class="walk-tabs" id="walkTabs">
+          <button class="walk-tab active" type="button" data-slide="0"><span>STEP 01</span><b>The Problem</b><span class="walk-prog"></span></button>
+          <button class="walk-tab" type="button" data-slide="1"><span>STEP 02</span><b>Write YAML</b><span class="walk-prog"></span></button>
+          <button class="walk-tab" type="button" data-slide="2"><span>STEP 03</span><b>Run 1 Command</b><span class="walk-prog"></span></button>
+          <button class="walk-tab" type="button" data-slide="3"><span>STEP 04</span><b>Verified Output</b><span class="walk-prog"></span></button>
+        </div>
+        <div class="walk-stage">
+          <div style="display:flex;flex-direction:column;">
+            <div class="walk-step-kicker" id="walkKicker"></div>
+            <h2 class="walk-title" id="walkTitle"></h2>
+            <p class="walk-copy" id="walkCopy"></p>
+            <div class="walk-controls">
+              <button class="ch-btn" id="walkPrev" type="button">◀ PREV</button>
+              <button class="ch-btn" id="walkPlay" type="button">❚❚ PAUSE</button>
+              <button class="ch-btn" id="walkNext" type="button">NEXT ▶</button>
+            </div>
+          </div>
+          <div class="walk-screen" id="walkScreen"></div>
         </div>
       </div>
     </section>
@@ -933,6 +1054,132 @@ stages:
     wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'COPY');
     wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
     wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
+
+    // Auto-playing 4-step Broadcast Walkthrough ("Problem -> YAML -> Run -> Verified")
+    (function initWalkthrough() {
+      const SLIDES = [
+        {
+          kicker: 'STEP 01 // THE PROBLEM',
+          title: 'Single-model agents ship broken output.',
+          copy: 'Most AI agents edit your files, compliment themselves ("Looks great!"), and stop — leaving behind failing tests, silent syntax errors, or security bugs the same model is blind to.',
+          lines: [
+            '<span class="f-dim">// Typical single-LLM agent run</span>',
+            '<span class="f-gold">$</span> agent "add rate limiting to /api/login"',
+            '<span class="f-dim">[llm]</span> edited api/limit.py',
+            '<span class="f-dim">[llm]</span> "All done! Looks clean and production-ready."',
+            '',
+            '<span class="f-err">✗ pytest: 2 FAILED (TypeError on missing IP header)</span>',
+            '<span class="f-err">✗ security: X-Forwarded-For spoofable bypass</span>',
+            '<span class="f-err">✗ zero trace log of what happened</span>'
+          ]
+        },
+        {
+          kicker: 'STEP 02 // CONFIGURE IN 15 LINES OF YAML',
+          title: 'Declare roles, gates & cross-model review.',
+          copy: 'In Loam, you define your crew in plain YAML: a fast local model to build, a hard deterministic pytest gate, and a completely different model family for read-only security review.',
+          lines: [
+            '<span class="f-dim"># .loam/my_crew.yaml</span>',
+            'name: my_crew',
+            'stages:',
+            '  - id: build',
+            '    type: single',
+            '    agent: coder        <span class="f-dim"># ollama/qwen2.5-coder:32b</span>',
+            '  - id: tests',
+            '    type: gate',
+            '    validator: shell',
+            '    command: "pytest"   <span class="f-gold"># fails -> loops back to build!</span>',
+            '  - id: audit',
+            '    type: parallel_review',
+            '    agents: [reviewer, security]  <span class="f-dim"># read-only, 2 vendors</span>'
+          ]
+        },
+        {
+          kicker: 'STEP 03 // RUN ONE COMMAND',
+          title: 'Gates catch failures and loop automatically.',
+          copy: 'Loam runs your stages deterministically. When pytest fails or a read-only auditor spots a bug, the exact error report is fed straight back to the builder until everything passes.',
+          lines: [
+            '<span class="f-gold">$</span> loam run .loam/my_crew.yaml "add rate limiting"',
+            '<span class="f-dim">[stage 1: build]</span> edited api/limit.py, tests/test_limit.py',
+            '<span class="f-err">[gate: pytest] FAIL (1 failed: missing header)</span>',
+            '<span class="f-gold">[loop -> build]</span> fixing root cause from pytest output...',
+            '<span class="f-ok">[gate: pytest] PASS — 14 passed in 0.36s</span>',
+            '<span class="f-ok">[reviewer | mistral-large-4] APPROVED</span>',
+            '<span class="f-ok">[security | deepseek-v3.2] APPROVED (0 issues)</span>'
+          ]
+        },
+        {
+          kicker: 'STEP 04 // VERIFIED OUTPUT + FULL TRACE',
+          title: 'Ship with receipts (code or data apps).',
+          copy: 'Every run leaves behind clean, inspectable artifacts — passing diffs, review notes, and a full trace.jsonl. Or drop a CSV into aster/foxglove to ship a standalone offline web app.',
+          lines: [
+            '<span class="f-ok">Loam "my_crew" complete! (APPROVED)</span>',
+            '  ✓ git diff         <span class="f-dim">clean, minimal, sandboxed</span>',
+            '  ✓ pytest gate      <span class="f-dim">14/14 passing</span>',
+            '  ✓ security audit   <span class="f-dim">0 findings (cross-model)</span>',
+            '  ✓ trace.jsonl      <span class="f-dim">every turn & tool call logged</span>',
+            '',
+            '<span class="f-dim">// Or for CSV datasets:</span>',
+            '<span class="f-gold">$</span> loam aster sales.csv -y  <span class="f-ok">-> standalone index.html</span>'
+          ]
+        }
+      ];
+
+      const kickerEl = document.getElementById('walkKicker');
+      const titleEl = document.getElementById('walkTitle');
+      const copyEl = document.getElementById('walkCopy');
+      const screenEl = document.getElementById('walkScreen');
+      const statusEl = document.getElementById('walkStatus');
+      const playBtn = document.getElementById('walkPlay');
+      const tabs = Array.from(document.querySelectorAll('.walk-tab'));
+
+      let idx = 0;
+      let autoPlay = true;
+      let elapsed = 0;
+      const DURATION = 6500;
+      let lineTimer = null;
+
+      function renderSlide(n) {
+        idx = (n + SLIDES.length) % SLIDES.length;
+        elapsed = 0;
+        const s = SLIDES[idx];
+        kickerEl.textContent = s.kicker;
+        titleEl.textContent = s.title;
+        copyEl.textContent = s.copy;
+        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${SLIDES.length}`;
+        tabs.forEach((t, i) => {
+          t.classList.toggle('active', i === idx);
+          t.querySelector('.walk-prog').style.width = i < idx ? '100%' : '0%';
+        });
+        if (lineTimer) clearInterval(lineTimer);
+        screenEl.innerHTML = '';
+        let li = 0;
+        lineTimer = setInterval(() => {
+          screenEl.innerHTML += (li === 0 ? '' : '\n') + s.lines[li];
+          li++;
+          if (li >= s.lines.length) { clearInterval(lineTimer); lineTimer = null; }
+        }, 120);
+      }
+
+      setInterval(() => {
+        if (!autoPlay) return;
+        elapsed += 100;
+        const pct = Math.min(100, (elapsed / DURATION) * 100);
+        const bar = tabs[idx].querySelector('.walk-prog');
+        if (bar) bar.style.width = pct + '%';
+        if (elapsed >= DURATION) renderSlide(idx + 1);
+      }, 100);
+
+      tabs.forEach((t, i) => t.addEventListener('click', () => renderSlide(i)));
+      document.getElementById('walkPrev').addEventListener('click', () => renderSlide(idx - 1));
+      document.getElementById('walkNext').addEventListener('click', () => renderSlide(idx + 1));
+      playBtn.addEventListener('click', () => {
+        autoPlay = !autoPlay;
+        playBtn.textContent = autoPlay ? '❚❚ PAUSE' : '▶ PLAY';
+        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${SLIDES.length}`;
+      });
+
+      renderSlide(0);
+    })();
 
     // Real Studio-Sampled Rhodes + Upright Bass + Mellotron Strings (MusyngKite SoundFont via soundfont-player)
     (function initWeatherJazz() {
