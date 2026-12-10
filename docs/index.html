@@ -142,6 +142,36 @@
       margin-bottom: 3px;
       border: 1px solid var(--white);
     }
+    .jazz-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 5px;
+    }
+    .jazz-btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      background: #081538;
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      cursor: pointer;
+    }
+    .jazz-btn.playing {
+      background: var(--matrix);
+      color: #050c07;
+      border-color: var(--matrix);
+    }
+    .chord-readout {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      color: var(--matrix);
+      min-width: 92px;
+      text-align: left;
+    }
 
     /* Beveled 90s Broadcast Panel */
     .ws-panel {
@@ -506,6 +536,10 @@
       <div class="hdr-clock">
         <span class="live-tag">ON AIR</span><br />
         <span id="wsClock">THU DEC 10 · 09:38</span>
+        <div class="jazz-bar">
+          <button class="jazz-btn" id="jazzBtn" type="button">♪ 8s JAZZ: OFF</button>
+          <span class="chord-readout" id="chordReadout"></span>
+        </div>
       </div>
     </header>
 
@@ -898,6 +932,162 @@ stages:
     wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'COPY');
     wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
     wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
+
+    // Non-functional 1994 WeatherStar Rhodes + Bass + Swung Ride Jazz-Fusion Synth (Web Audio API)
+    (function initWeatherJazz() {
+      const btn = document.getElementById('jazzBtn');
+      const readout = document.getElementById('chordReadout');
+      if (!btn || !readout) return;
+
+      // Non-functional chromatic / modal-interchange progression of 13th, #11, and altered dominant voicings (MIDI notes)
+      const PROGRESSION = [
+        { name: 'Dbmaj9#11', bass: 37, notes: [53, 56, 60, 63, 67] },
+        { name: 'E13#11',    bass: 40, notes: [56, 62, 66, 70, 73] },
+        { name: 'Eb7#9b13',  bass: 39, notes: [55, 61, 66, 71] },
+        { name: 'Gbmaj13#11',bass: 42, notes: [58, 61, 65, 68, 72, 75] },
+        { name: 'A13b9',     bass: 33, notes: [55, 58, 61, 66] },
+        { name: 'F#m11',     bass: 42, notes: [52, 57, 59, 61, 68] },
+        { name: 'B7#5#9',    bass: 35, notes: [57, 62, 63, 67] },
+        { name: 'Abmaj9#11', bass: 44, notes: [55, 58, 60, 62, 63] }
+      ];
+
+      let ac = null;
+      let master = null;
+      let playing = false;
+      let stepTimer = null;
+      let barIdx = 0;
+
+      function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+      function playRhodes(midi, when, dur, vel) {
+        const freq = mtof(midi);
+        const osc1 = ac.createOscillator();
+        const osc2 = ac.createOscillator();
+        const tine = ac.createOscillator();
+        const filter = ac.createBiquadFilter();
+        const gain = ac.createGain();
+        const tineGain = ac.createGain();
+
+        osc1.type = 'sine';
+        osc2.type = 'triangle';
+        tine.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, when);
+        osc2.frequency.setValueAtTime(freq * 1.0018, when);
+        tine.frequency.setValueAtTime(freq * 3, when);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1900, when);
+        filter.frequency.exponentialRampToValueAtTime(620, when + dur);
+
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.linearRampToValueAtTime(vel, when + 0.018);
+        gain.gain.exponentialRampToValueAtTime(vel * 0.45, when + 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+        tineGain.gain.setValueAtTime(vel * 0.22, when);
+        tineGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.14);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        tine.connect(tineGain);
+        tineGain.connect(filter);
+        filter.connect(gain);
+        gain.connect(master);
+
+        osc1.start(when); osc2.start(when); tine.start(when);
+        osc1.stop(when + dur + 0.05);
+        osc2.stop(when + dur + 0.05);
+        tine.stop(when + 0.2);
+      }
+
+      function playBass(midi, when, dur) {
+        const osc = ac.createOscillator();
+        const filter = ac.createBiquadFilter();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(mtof(midi), when);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, when);
+        gain.gain.setValueAtTime(0.0001, when);
+        gain.gain.linearRampToValueAtTime(0.24, when + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(master);
+        osc.start(when);
+        osc.stop(when + dur + 0.05);
+      }
+
+      function playBrushHat(when, accent) {
+        const len = Math.floor(ac.sampleRate * 0.07);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const hp = ac.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 6200;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(accent ? 0.065 : 0.035, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.065);
+        src.connect(hp); hp.connect(g); g.connect(master);
+        src.start(when);
+      }
+
+      function scheduleBar() {
+        if (!playing || !ac) return;
+        const chord = PROGRESSION[barIdx % PROGRESSION.length];
+        readout.textContent = chord.name;
+        const now = ac.currentTime + 0.04;
+        const beat = 0.62; // ~97 BPM smooth WeatherStar groove
+        const barDur = beat * 4;
+
+        // Arpeggiated Rhodes comp on beat 1 + syncopated push on the "&" of 2
+        chord.notes.forEach((n, i) => {
+          playRhodes(n, now + i * 0.028, beat * 2.4, 0.075);
+          playRhodes(n, now + beat * 2.66 + i * 0.02, beat * 1.4, 0.055);
+        });
+
+        // Smooth walking bass (root -> fifth/chromatic approach)
+        const nextChord = PROGRESSION[(barIdx + 1) % PROGRESSION.length];
+        playBass(chord.bass, now, beat * 1.85);
+        playBass(chord.bass + 7, now + beat * 2, beat * 0.9);
+        playBass(nextChord.bass + 1, now + beat * 3, beat * 0.9);
+
+        // Swung brushed ride pattern
+        [0, 1, 1.66, 2, 3, 3.66].forEach((b, idx) => {
+          playBrushHat(now + b * beat, idx === 0 || idx === 3);
+        });
+
+        barIdx++;
+        stepTimer = setTimeout(scheduleBar, barDur * 1000);
+      }
+
+      btn.addEventListener('click', () => {
+        if (!playing) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!ac) {
+            ac = new AudioCtx();
+            master = ac.createGain();
+            master.gain.value = 0.85;
+            master.connect(ac.destination);
+          }
+          if (ac.state === 'suspended') ac.resume();
+          playing = true;
+          btn.classList.add('playing');
+          btn.textContent = '■ 8s JAZZ: ON';
+          scheduleBar();
+        } else {
+          playing = false;
+          if (stepTimer) clearTimeout(stepTimer);
+          stepTimer = null;
+          btn.classList.remove('playing');
+          btn.textContent = '♪ 8s JAZZ: OFF';
+          readout.textContent = '';
+        }
+      });
+    })();
   </script>
 </body>
 </html>
