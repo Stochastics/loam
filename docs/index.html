@@ -101,14 +101,22 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       text-decoration: none;
       color: var(--ink);
-      font-weight: 600;
-      font-size: 15px;
-      letter-spacing: 0.08em;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 23px;
+      letter-spacing: 0.1em;
     }
-    .brand svg { width: 22px; height: 22px; }
+    .brand svg { width: 28px; height: 28px; }
+    .brand-ver {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
     .menu-links {
       display: flex;
       gap: 18px;
@@ -287,6 +295,46 @@
     .btn:hover { background: var(--r-red); }
 
     /* CRT Terminal Window */
+    .crt-wrap {
+      display: flex;
+      flex-direction: column;
+      border: 1.5px solid var(--border);
+      background: var(--crt-bg);
+    }
+    .crt-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #141916;
+      border-bottom: 1px solid #263329;
+    }
+    .crt-tab-group {
+      display: flex;
+      gap: 6px;
+    }
+    .crt-tab {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      background: #0d120e;
+      color: #6ca379;
+      border: 1px solid #293b2d;
+      cursor: pointer;
+    }
+    .crt-tab:hover {
+      border-color: var(--crt-amber);
+      color: var(--crt-amber);
+    }
+    .crt-tab.active {
+      background: var(--crt-fg);
+      color: #0b120d;
+      border-color: var(--crt-fg);
+    }
     .crt {
       position: relative;
       background: var(--crt-bg);
@@ -299,6 +347,33 @@
       white-space: pre;
       box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.8);
     }
+    .crt-wrap .crt {
+      border: 0;
+      flex: 1;
+      min-height: 270px;
+    }
+    .crt-copy {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 2;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      background: #17211a;
+      color: #8fd4a0;
+      border: 1px solid #2e4534;
+      cursor: pointer;
+    }
+    .crt-copy:hover {
+      background: var(--crt-amber);
+      color: #111;
+      border-color: var(--crt-amber);
+    }
+    .crt-red { color: #f06556; }
     .crt::after {
       content: "";
       position: absolute;
@@ -458,7 +533,7 @@
           <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#2d7a47" stroke-width="2.8"/>
           <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#df9a2c" stroke-width="2.4"/>
         </svg>
-        LOAM // v0.1
+        LOAM <span class="brand-ver">// v0.1</span>
       </a>
       <div class="menu-links">
         <a href="#specs">Specs</a>
@@ -498,21 +573,17 @@
             </div>
           </div>
 
-          <div class="crt"><span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON  //  LITELLM</span>
-<span class="crt-dim">────────────────────────────────────────────────</span>
-          <span class="crt-cyan">·        ✦              ·</span>
-              /\               /\
-        /\   /  \    /\       /  \   /\
-   /\  /  \_/    \__/  \  /\_/    \_/  \
-  /  \/  ♣   ✿   ♣    ✿ \/   ♣    ✿   ♣ \
- <span class="crt-amber">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>
-
-<span class="crt-amber">MOSS&gt;</span> /crew add rate limiting with unit tests
-<span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files
-<span class="crt-cyan">[gate: pytest]</span> PASS (14 passed in 0.39s)
-[reviewer | mistral-large] APPROVED
-[security | deepseek-v3.2] APPROVED
-<span class="crt-amber">MOSS&gt;</span> <span class="cursor"></span></div>
+          <div class="crt-wrap">
+            <div class="crt-tabs">
+              <div class="crt-tab-group">
+                <button class="crt-tab active" type="button" data-demo="moss">MOSS</button>
+                <button class="crt-tab" type="button" data-demo="nightshade">NIGHTSHADE</button>
+                <button class="crt-tab" type="button" data-demo="foxglove">FOXGLOVE</button>
+              </div>
+              <span style="font-size:10px;color:#557a5e;letter-spacing:0.08em;">LIVE DEMO</span>
+            </div>
+            <div class="crt" id="heroCrt"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -558,7 +629,7 @@
         </div>
         <p class="preset-desc" id="detailDesc"></p>
         <div class="pipeline-bar" id="detailStages"></div>
-        <div class="crt" id="detailYaml"></div>
+        <div class="crt"><button class="crt-copy" id="yamlCopyBtn" type="button">COPY YAML</button><span id="detailYaml"></span></div>
       </div>
     </div>
 
@@ -572,14 +643,14 @@
         <p class="hero-copy" style="margin-bottom: 16px;">
           Run 100% locally on Ollama / LM Studio / vLLM, or mix different model families per role so your read-only auditor never shares your builder's blind spots.
         </p>
-        <div class="crt"><span class="crt-dim"># 100% local &amp; free via Ollama</span>
+        <div class="crt"><button class="crt-copy" id="mixCopyBtn" type="button">COPY</button><span id="mixCode"><span class="crt-dim"># 100% local &amp; free via Ollama</span>
 <span class="crt-amber">$</span> moss --model ollama/qwen2.5-coder:32b
 
 <span class="crt-dim"># Cross-model adversarial coding + review crew</span>
 <span class="crt-amber">$</span> moss "refactor auth middleware" --test-cmd "pytest" \
     --agent-model <span class="crt-cyan">coder</span>=ollama/qwen2.5-coder:32b \
     --agent-model <span class="crt-cyan">reviewer</span>=openrouter/mistralai/mistral-large-4-0 \
-    --agent-model <span class="crt-cyan">security</span>=openrouter/deepseek/deepseek-v3.2</div>
+    --agent-model <span class="crt-cyan">security</span>=openrouter/deepseek/deepseek-v3.2</span></div>
       </div>
     </div>
 
@@ -809,12 +880,83 @@ stages:
     });
     selectPreset(0);
 
-    document.getElementById('copyBtn').addEventListener('click', () => {
-      navigator.clipboard.writeText(document.getElementById('installCmd').textContent);
-      const b = document.getElementById('copyBtn');
-      b.textContent = 'OK!';
-      setTimeout(() => (b.textContent = 'COPY'), 1400);
+    function wireCopy(btnId, textFn, label) {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(textFn());
+        btn.textContent = 'OK!';
+        setTimeout(() => (btn.textContent = label), 1400);
+      });
+    }
+    wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'COPY');
+    wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
+    wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
+
+    // Interactive CRT hero demo switcher
+    const DEMOS = {
+      moss: [
+        '<span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON  //  LITELLM</span>',
+        '<span class="crt-dim">────────────────────────────────────────────────</span>',
+        '          <span class="crt-cyan">·        ✦              ·</span>',
+        '              /\\               /\\',
+        '        /\\   /  \\    /\\       /  \\   /\\',
+        '   /\\  /  \\_/    \\__/  \\  /\\_/    \\_/  \\',
+        '  /  \\/  ♣   ✿   ♣    ✿ \\/   ♣    ✿   ♣ \\',
+        ' <span class="crt-amber">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>',
+        '',
+        '<span class="crt-amber">MOSS&gt;</span> /crew add rate limiting with unit tests',
+        '<span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files',
+        '<span class="crt-cyan">[gate: pytest]</span> PASS (14 passed in 0.39s)',
+        '[reviewer | mistral-large] APPROVED',
+        '[security | deepseek-v3.2] APPROVED',
+        '<span class="crt-amber">MOSS&gt;</span> <span class="cursor"></span>'
+      ],
+      nightshade: [
+        '<span class="crt-dim">LOAM OS 0.1  //  NIGHTSHADE  //  READ-ONLY AUDIT</span>',
+        '<span class="crt-dim">────────────────────────────────────────────────</span>',
+        '<span class="crt-amber">$</span> loam nightshade',
+        '<span class="crt-dim">[sandbox]</span> write_file=OFF edit_file=OFF shell=OFF',
+        '<span class="crt-cyan">[git]</span> inspecting 3 modified files (+142 / -19)...',
+        '<span class="crt-red">[HIGH]</span> auth/session.py:84 — timing leak (use hmac.compare_digest)',
+        '<span class="crt-amber">[MED ]</span> api/upload.py:41  — unvalidated filename path join',
+        '<span class="crt-dim">[reviewer | mistral-large]</span> 0 regressions, 1 missing test',
+        '<span class="crt-red">[AUDIT]</span> REJECTED — 2 fixes required before merge',
+        '<span class="crt-amber">NIGHTSHADE&gt;</span> <span class="cursor"></span>'
+      ],
+      foxglove: [
+        '<span class="crt-dim">LOAM OS 0.1  //  FOXGLOVE  //  PERSONAL DATA STUDIO</span>',
+        '<span class="crt-dim">────────────────────────────────────────────────</span>',
+        '<span class="crt-amber">$</span> loam foxglove data/apple_health_daily.csv -y',
+        '<span class="crt-cyan">[preview]</span> 1,517 days · 32 cols · 2022-10-15 -> 2026-12-09',
+        '<span class="crt-dim">[debate ]</span> Storyteller <-> DS -> SPEC_LOCKED ("Four Years of You")',
+        '<span class="crt-dim">[analyze]</span> wrote analyze.py -> analysis.md + model.json (65 KB)',
+        '<span class="crt-dim">[design ]</span> built standalone offline index.html + MODEL_DATA',
+        '<span class="crt-cyan">[gate: node --check]</span> PASS — 0 syntax errors (436 lines)',
+        '[qa reviewer] APPROVED',
+        '<span class="crt-amber">READY&gt;</span> open runs/foxglove_apple_health/index.html <span class="cursor"></span>'
+      ]
+    };
+    const heroCrt = document.getElementById('heroCrt');
+    let demoTimer = null;
+    function playDemo(key) {
+      if (demoTimer) clearInterval(demoTimer);
+      document.querySelectorAll('.crt-tab').forEach((b) => b.classList.toggle('active', b.dataset.demo === key));
+      const lines = DEMOS[key] || DEMOS.moss;
+      heroCrt.innerHTML = '';
+      let idx = 0;
+      demoTimer = setInterval(() => {
+        heroCrt.innerHTML += (idx === 0 ? '' : '\n') + lines[idx];
+        idx++;
+        if (idx >= lines.length) {
+          clearInterval(demoTimer);
+          demoTimer = null;
+        }
+      }, 80);
+    }
+    document.querySelectorAll('.crt-tab').forEach((btn) => {
+      btn.addEventListener('click', () => playDemo(btn.dataset.demo));
     });
+    playDemo('moss');
 
     // Dark / Light mode toggle with localStorage persistence
     const root = document.documentElement;
