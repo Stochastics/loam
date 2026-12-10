@@ -1,6 +1,12 @@
-# loam
+<p align="center">
+  <img src="docs/assets/loam_mark.svg" alt="Loam logo" width="84" />
+</p>
 
-**A config-driven, model-agnostic multi-agent harness — grow custom AI crews from YAML.**
+<h1 align="center">loam</h1>
+
+<p align="center">
+  <strong>A config-driven, model-agnostic multi-agent harness — grow custom AI crews from YAML.</strong>
+</p>
 
 Built on [LiteLLM](https://github.com/BerriAI/litellm), `loam` separates the deterministic agent harness (streaming loop, retry shield, crash rollback, workspace sandboxing, unified diff previews, `spawn_subagent`, deterministic gates, and JSONL tracing) from the workflows themselves. Every built-in crew — and any custom crew you write — is a plain YAML file.
 
