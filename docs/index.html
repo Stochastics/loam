@@ -1,674 +1,703 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LOAM // REV 0.1 — Config-Driven Multi-Agent Harness</title>
+  <title>LOAM — WeatherStar 4000 // Local on the 8s</title>
   <link rel="icon" type="image/svg+xml" href="assets/loam_mark.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Oswald:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
-    :root, [data-theme="light"] {
-      --bg: #eae8e1;
-      --bg-dot: rgba(20, 20, 22, 0.10);
-      --surface: #f6f5f0;
-      --surface-alt: #e3e1d9;
-      --stripe-alt: #d7d5cc;
-      --ink: #151618;
-      --muted: #57585c;
-      --border: #151618;
-      --shadow: #151618;
-      --crt-bg: #0f1311;
-      --crt-fg: #7df299;
-      --crt-dim: #4c8c5c;
-      --crt-amber: #f5bf5b;
-      --crt-cyan: #6bd6e8;
-      --r-red: #d1492f;
-      --r-amber: #df9a2c;
-      --r-green: #2d7a47;
-      --r-blue: #2b679e;
-      --r-plum: #7d4580;
-    }
-
-    [data-theme="dark"] {
-      --bg: #111214;
-      --bg-dot: rgba(240, 240, 244, 0.07);
-      --surface: #181a1d;
-      --surface-alt: #202327;
-      --stripe-alt: #282c31;
-      --ink: #eeede8;
-      --muted: #989ba3;
-      --border: #b8bcc4;
-      --shadow: #050607;
-      --crt-bg: #0b0d0c;
-      --crt-fg: #83f59f;
-      --crt-dim: #4e9160;
-      --crt-amber: #f7c566;
-      --crt-cyan: #72def0;
-      --r-red: #e05a3f;
-      --r-amber: #ebb044;
-      --r-green: #45a365;
-      --r-blue: #4a8cc9;
-      --r-plum: #a865ad;
+    :root {
+      --sky-deep: #0e2460;
+      --sky-mid: #1a4396;
+      --sky-bright: #2a65c8;
+      --panel-blue: rgba(16, 44, 108, 0.88);
+      --panel-hi: #4f88e6;
+      --panel-lo: #08153a;
+      --gold: #f7c93b;
+      --amber: #f08a24;
+      --coral: #d94c2e;
+      --mint: #6ef2a5;
+      --white: #f7f9fc;
+      --ice: #c2daf7;
+      --crt-bg: #07122b;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background-color: var(--bg);
-      background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
-      background-size: 16px 16px;
-      color: var(--ink);
-      font-family: 'IBM Plex Mono', ui-monospace, monospace;
-      font-size: 13.5px;
-      line-height: 1.6;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      min-height: 100vh;
+      color: var(--white);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      /* Iconic 1994 WeatherStar sunny blue-to-warm-horizon sky gradient */
+      background:
+        linear-gradient(
+          180deg,
+          #0c2158 0%,
+          #184299 36%,
+          #2b6bd1 68%,
+          #d98d3b 90%,
+          #e8a848 100%
+        );
+      background-attachment: fixed;
+      padding-bottom: 52px;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Iconic 4-band retro hardware racing stripe */
-    .retro-ribbon {
-      height: 6px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      border-bottom: 1.5px solid var(--border);
-    }
-    .retro-ribbon span:nth-child(1) { background: var(--r-red); }
-    .retro-ribbon span:nth-child(2) { background: var(--r-amber); }
-    .retro-ribbon span:nth-child(3) { background: var(--r-green); }
-    .retro-ribbon span:nth-child(4) { background: var(--r-blue); }
-
-    .wrap {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 26px 24px 72px;
-    }
-
-    /* Classic OS Menu Bar */
-    .menubar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 10px 16px;
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      box-shadow: 3px 3px 0 var(--shadow);
-      margin-bottom: 30px;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      text-decoration: none;
-      color: var(--ink);
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: 23px;
-      letter-spacing: 0.1em;
-    }
-    .brand svg { width: 28px; height: 28px; }
-    .brand-ver {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--muted);
-      letter-spacing: 0.06em;
-    }
-    .menu-links {
-      display: flex;
-      gap: 18px;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .menu-links a {
-      color: var(--ink);
-      text-decoration: none;
-      padding: 2px 6px;
-    }
-    .menu-links a:hover {
-      background: var(--ink);
-      color: var(--surface);
-    }
-    .menu-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .status-led {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--muted);
-    }
-    .led {
-      width: 8px;
-      height: 8px;
-      background: var(--r-green);
-      border: 1px solid var(--border);
-      display: inline-block;
-    }
-    .theme-btn {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 5px 10px;
-      background: var(--surface-alt);
-      color: var(--ink);
-      border: 1.5px solid var(--border);
-      box-shadow: 2px 2px 0 var(--shadow);
-      cursor: pointer;
-    }
-    .theme-btn:hover {
-      background: var(--r-amber);
-      color: #161614;
-    }
-    .theme-btn:active {
-      transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--shadow);
-    }
-
-    /* Classic Window Chrome */
-    .win {
-      background: var(--surface);
-      border: 1.5px solid var(--border);
-      box-shadow: 4px 4px 0 var(--shadow);
-      margin-bottom: 30px;
-      overflow: hidden;
-    }
-    .win-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 7px 12px;
-      border-bottom: 1.5px solid var(--border);
-      background: repeating-linear-gradient(
-        to bottom,
-        var(--surface) 0px,
-        var(--surface) 2px,
-        var(--stripe-alt) 2px,
-        var(--stripe-alt) 3px
-      );
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-    .win-title {
-      background: var(--surface);
-      padding: 0 10px;
-      border: 1px solid var(--border);
-    }
-    .win-dots {
-      display: inline-flex;
-      gap: 5px;
-      background: var(--surface);
-      padding: 2px 5px;
-      border: 1px solid var(--border);
-    }
-    .win-dots i {
-      width: 8px;
-      height: 8px;
-      display: inline-block;
-      border: 1px solid var(--border);
-    }
-    .win-dots i:nth-child(1) { background: var(--r-red); }
-    .win-dots i:nth-child(2) { background: var(--r-amber); }
-    .win-dots i:nth-child(3) { background: var(--r-green); }
-    .win-body { padding: 28px; }
-
-    /* Hero */
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.05fr 1.15fr;
-      gap: 28px;
-      align-items: stretch;
-    }
-    @media (max-width: 860px) {
-      .hero-grid { grid-template-columns: 1fr; }
-    }
-    .tag-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-    .tag {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 8px;
-      border: 1px solid var(--border);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .tag.t-red { background: var(--r-red); color: #f8f5ec; }
-    .tag.t-amber { background: var(--r-amber); color: #161614; }
-    .tag.t-green { background: var(--r-green); color: #f8f5ec; }
-    .tag.t-blue { background: var(--r-blue); color: #f8f5ec; }
-
-    h1 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 700;
-      font-size: clamp(34px, 4.8vw, 52px);
-      line-height: 1.05;
-      letter-spacing: -0.03em;
-      margin-bottom: 16px;
-    }
-    .hero-copy {
-      color: var(--muted);
-      font-size: 13.5px;
-      margin-bottom: 22px;
-    }
-    .install-strip {
-      display: flex;
-      align-items: stretch;
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-    }
-    .install-strip code {
-      flex: 1;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      overflow-x: auto;
-      white-space: nowrap;
-    }
-    .btn {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      padding: 10px 14px;
-      background: var(--r-green);
-      color: #f8f5ec;
-      border: 0;
-      border-left: 1.5px solid var(--border);
-      cursor: pointer;
-    }
-    .btn:hover { background: var(--r-red); }
-
-    /* CRT Terminal Window */
-    .crt-wrap {
-      display: flex;
-      flex-direction: column;
-      border: 1.5px solid var(--border);
-      background: var(--crt-bg);
-    }
-    .crt-tabs {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 6px 10px;
-      background: #141916;
-      border-bottom: 1px solid #263329;
-    }
-    .crt-tab-group {
-      display: flex;
-      gap: 6px;
-    }
-    .crt-tab {
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      background: #0d120e;
-      color: #6ca379;
-      border: 1px solid #293b2d;
-      cursor: pointer;
-    }
-    .crt-tab:hover {
-      border-color: var(--crt-amber);
-      color: var(--crt-amber);
-    }
-    .crt-tab.active {
-      background: var(--crt-fg);
-      color: #0b120d;
-      border-color: var(--crt-fg);
-    }
-    .crt {
-      position: relative;
-      background: var(--crt-bg);
-      color: var(--crt-fg);
-      border: 1.5px solid var(--border);
-      padding: 18px 20px;
-      font-size: 12px;
-      line-height: 1.52;
-      overflow-x: auto;
-      white-space: pre;
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.8);
-    }
-    .crt-wrap .crt {
-      border: 0;
-      flex: 1;
-      min-height: 270px;
-    }
-    .crt-copy {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      z-index: 2;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 4px 8px;
-      background: #17211a;
-      color: #8fd4a0;
-      border: 1px solid #2e4534;
-      cursor: pointer;
-    }
-    .crt-copy:hover {
-      background: var(--crt-amber);
-      color: #111;
-      border-color: var(--crt-amber);
-    }
-    .crt-red { color: #f06556; }
-    .crt::after {
+    /* Subtle 90s broadcast TV scanline sheen */
+    body::after {
       content: "";
-      position: absolute;
+      position: fixed;
       inset: 0;
+      z-index: 900;
       pointer-events: none;
       background: repeating-linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.16) 0px,
-        rgba(0, 0, 0, 0.16) 1px,
+        rgba(0, 0, 0, 0.07) 0px,
+        rgba(0, 0, 0, 0.07) 1px,
         transparent 1px,
         transparent 3px
       );
     }
-    .crt-dim { color: var(--crt-dim); }
-    .crt-amber { color: var(--crt-amber); }
-    .crt-cyan { color: var(--crt-cyan); }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 22px 48px;
+    }
+
+    /* Classic 1994 Broadcast Top Banner */
+    .broadcast-header {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 18px;
+      background: linear-gradient(180deg, #1f54b8 0%, #102e7a 100%);
+      border: 2px solid var(--gold);
+      box-shadow: 0 6px 0 rgba(7, 18, 48, 0.72);
+      margin-bottom: 22px;
+    }
+    @media (max-width: 760px) {
+      .broadcast-header { grid-template-columns: 1fr; text-align: center; }
+    }
+    .ws-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: linear-gradient(180deg, #2d73e6 0%, #154099 100%);
+      border: 2px solid var(--white);
+      border-radius: 6px;
+      box-shadow: 3px 3px 0 #071538;
+      text-decoration: none;
+      color: var(--white);
+    }
+    .ws-logo span {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 700;
+      font-size: 24px;
+      letter-spacing: 0.08em;
+      text-shadow: 2px 2px 0 #071538;
+    }
+    .ws-logo svg { width: 24px; height: 24px; }
+    .hdr-title {
+      font-family: 'Oswald', sans-serif;
+      font-size: clamp(22px, 3vw, 32px);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-shadow: 2px 2px 0 #071538;
+    }
+    .hdr-sub {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      color: var(--ice);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hdr-clock {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--white);
+      text-shadow: 2px 2px 0 #071538;
+      line-height: 1.35;
+    }
+    .hdr-clock .live-tag {
+      display: inline-block;
+      background: var(--coral);
+      color: var(--white);
+      padding: 1px 7px;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      margin-bottom: 3px;
+      border: 1px solid var(--white);
+    }
+
+    /* Beveled 90s Broadcast Panel */
+    .ws-panel {
+      background: linear-gradient(180deg, rgba(22, 58, 138, 0.92) 0%, rgba(11, 31, 82, 0.95) 100%);
+      border-top: 2px solid var(--panel-hi);
+      border-left: 2px solid var(--panel-hi);
+      border-right: 2px solid var(--panel-lo);
+      border-bottom: 2px solid var(--panel-lo);
+      box-shadow: 0 8px 0 rgba(7, 18, 48, 0.65);
+      margin-bottom: 22px;
+      overflow: hidden;
+    }
+    .ws-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 16px;
+      background: linear-gradient(90deg, #f5c332 0%, #ed9b26 100%);
+      color: #0b1b42;
+      font-family: 'Oswald', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-bottom: 2px solid #08153a;
+    }
+    .ws-bar .bar-meta {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .ws-body { padding: 22px; }
+
+    /* Hero Broadcast Split */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.18fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+    @media (max-width: 880px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .big-cond {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .sun-orb {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: radial-gradient(circle at 35% 35%, #fff6b0 0%, #f7c93b 48%, #e87a24 100%);
+      box-shadow: 0 0 24px rgba(247, 201, 59, 0.72);
+      border: 2px solid #fff3b8;
+    }
+    h1 {
+      font-family: 'Oswald', sans-serif;
+      font-size: clamp(32px, 4.2vw, 46px);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      text-shadow: 3px 3px 0 #071538;
+    }
+    h1 span { color: var(--gold); }
+    .lede {
+      color: var(--ice);
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+
+    .cond-table {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .cond-cell {
+      padding: 8px 11px;
+      background: rgba(7, 18, 48, 0.58);
+      border: 1px solid rgba(150, 196, 255, 0.28);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11.5px;
+    }
+    .cond-cell b {
+      display: block;
+      font-size: 10px;
+      color: var(--gold);
+      letter-spacing: 0.08em;
+    }
+
+    .install-row {
+      display: flex;
+      align-items: stretch;
+      border: 2px solid var(--gold);
+      background: var(--crt-bg);
+    }
+    .install-row code {
+      flex: 1;
+      padding: 10px 12px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12.5px;
+      color: var(--gold);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .ws-btn {
+      font-family: 'Oswald', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      background: linear-gradient(180deg, #f7c93b 0%, #e59922 100%);
+      color: #09183e;
+      border: 0;
+      border-left: 2px solid #08153a;
+      cursor: pointer;
+    }
+    .ws-btn:hover { background: var(--mint); }
+
+    /* Live Doppler + Broadcast Terminal */
+    .feed-box {
+      display: flex;
+      flex-direction: column;
+      background: var(--crt-bg);
+      border: 2px solid var(--panel-hi);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.8);
+    }
+    .feed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #0d2254;
+      border-bottom: 2px solid #2b5cb8;
+    }
+    .ch-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ch-btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      background: #081538;
+      color: var(--ice);
+      border: 1px solid #3c6fd1;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    .ch-btn.active {
+      background: var(--gold);
+      color: #081538;
+      border-color: var(--gold);
+    }
+    #radarCanvas {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1.5px solid #59d98e;
+      background: #04130b;
+      flex-shrink: 0;
+    }
+    .feed-screen {
+      flex: 1;
+      min-height: 255px;
+      padding: 15px 16px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      line-height: 1.52;
+      color: var(--white);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .f-dim { color: #7ca2d6; }
+    .f-gold { color: var(--gold); font-weight: 600; }
+    .f-ok { color: var(--mint); font-weight: 600; }
+    .f-err { color: #ff7a6b; font-weight: 600; }
     .cursor {
       display: inline-block;
       width: 7px;
       height: 13px;
-      background: var(--crt-fg);
+      background: var(--gold);
       vertical-align: -2px;
-      animation: blink 1.05s steps(1) infinite;
+      animation: blink 0.95s steps(1) infinite;
     }
     @keyframes blink { 50% { opacity: 0; } }
 
-    /* Specs 3-up */
-    .spec-grid {
+    /* Extended Forecast Grid (8 Presets) */
+    .forecast-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
     }
-    @media (max-width: 820px) {
-      .spec-grid { grid-template-columns: 1fr; }
-    }
-    .spec-box {
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-      padding: 18px;
-      border-top-width: 5px;
-    }
-    .spec-box.c1 { border-top-color: var(--r-red); }
-    .spec-box.c2 { border-top-color: var(--r-amber); }
-    .spec-box.c3 { border-top-color: var(--r-blue); }
-    .spec-idx {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 8px;
-      letter-spacing: 0.06em;
-    }
-    .spec-box h3 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 18px;
-      margin-bottom: 8px;
-    }
-    .spec-box p {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    /* Hardware Preset Switcher */
-    .preset-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-    .tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-family: 'IBM Plex Mono', monospace;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      color: var(--ink);
-      border: 1.5px solid var(--border);
-      box-shadow: 2px 2px 0 var(--shadow);
+    @media (max-width: 840px) { .forecast-grid { grid-template-columns: repeat(2, 1fr); } }
+    .fc-card {
+      text-align: left;
+      padding: 0;
+      background: linear-gradient(180deg, #2157bd 0%, #11307c 100%);
+      border: 2px solid #538be8;
+      box-shadow: 3px 3px 0 #071538;
+      color: var(--white);
       cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.1s ease;
     }
-    .tab-dot {
-      width: 8px;
-      height: 8px;
-      border: 1px solid var(--border);
-      display: inline-block;
+    .fc-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .fc-card.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px var(--gold), 3px 3px 0 #071538;
     }
-    .tab-btn:hover { background: var(--stripe-alt); }
-    .tab-btn.active {
-      background: var(--ink);
-      color: var(--surface);
-      transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--shadow);
-    }
-    .preset-meta {
+    .fc-day {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px 14px;
-      border: 1.5px solid var(--border);
-      background: var(--surface-alt);
-      margin-bottom: 14px;
-      font-size: 12px;
+      padding: 5px 10px;
+      background: linear-gradient(90deg, #f7c93b, #ec9c28);
+      color: #09183e;
+      font-family: 'Oswald', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
-    .preset-cmd { color: var(--r-green); font-weight: 600; }
-    .cat-badge {
-      padding: 2px 8px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      color: #f8f5ec;
+    .fc-body {
+      padding: 10px 11px 12px;
+      font-family: 'IBM Plex Mono', monospace;
     }
-    .preset-desc {
-      margin-bottom: 14px;
-      color: var(--muted);
-      font-size: 13px;
+    .fc-icon {
+      font-size: 20px;
+      margin-bottom: 4px;
+      display: block;
     }
-    .pipeline-bar {
-      font-size: 11.5px;
-      padding: 8px 12px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--r-amber);
-      margin-bottom: 14px;
-    }
-
-    footer {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 16px;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
-      font-size: 11.5px;
-      color: var(--muted);
+    .fc-cat {
+      font-size: 10.5px;
+      color: var(--ice);
       text-transform: uppercase;
       letter-spacing: 0.06em;
+    }
+
+    .detail-box {
+      padding: 16px;
+      background: rgba(7, 18, 48, 0.72);
+      border: 1.5px solid #487ee0;
+    }
+    .detail-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .detail-cmd {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12.5px;
+      color: var(--gold);
+      font-weight: 600;
+    }
+    .detail-desc {
+      color: var(--ice);
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .yaml-box {
+      position: relative;
+      background: var(--crt-bg);
+      border: 1.5px solid #2f60c2;
+      padding: 14px 16px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      line-height: 1.52;
+      color: #d8ebff;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .copy-sm {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 4px 8px;
+      background: #173d94;
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    .copy-sm:hover { background: var(--gold); color: #081538; }
+
+    /* Bottom Crawling 90s Broadcast Ticker */
+    .ticker {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 800;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      background: linear-gradient(180deg, #9c1f1f 0%, #6b1111 100%);
+      border-top: 2px solid var(--gold);
+      overflow: hidden;
+      font-family: 'Oswald', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--white);
+      text-shadow: 1px 1px 0 #260404;
+    }
+    .ticker-label {
+      flex-shrink: 0;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      background: var(--gold);
+      color: #09183e;
+      font-weight: 700;
+      text-shadow: none;
+      z-index: 2;
+    }
+    .ticker-track {
+      display: inline-block;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: crawl 32s linear infinite;
+    }
+    @keyframes crawl {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
     }
   </style>
 </head>
 <body>
-  <div class="retro-ribbon" aria-hidden="true">
-    <span></span><span></span><span></span><span></span>
-  </div>
-
   <div class="wrap">
-    <nav class="menubar">
-      <a class="brand" href="#">
+    <header class="broadcast-header">
+      <a class="ws-logo" href="#">
         <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="6" y="6" width="52" height="52" stroke="currentColor" stroke-width="3"/>
-          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="currentColor" stroke-width="3"/>
-          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#2d7a47" stroke-width="2.8"/>
-          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#df9a2c" stroke-width="2.4"/>
+          <rect x="6" y="6" width="52" height="52" stroke="#f7f9fc" stroke-width="3.2"/>
+          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="#f7c93b" stroke-width="3.2"/>
+          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#6ef2a5" stroke-width="3"/>
+          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#f7f9fc" stroke-width="2.2"/>
         </svg>
-        LOAM <span class="brand-ver">// v0.1</span>
+        <span>LOAM</span>
       </a>
-      <div class="menu-links">
-        <a href="#specs">Specs</a>
-        <a href="#presets">Presets</a>
-        <a href="#models">Models</a>
+      <div>
+        <div class="hdr-title">LOCAL ON THE 8s // MULTI-AGENT HARNESS</div>
+        <div class="hdr-sub">WEATHERSTAR 4000 EDITION · PLAIN YAML · ZERO VENDOR LOCK-IN</div>
       </div>
-      <div class="menu-right">
-        <span class="status-led"><span class="led"></span>READY</span>
-        <button class="theme-btn" id="themeBtn" type="button">DARK MODE</button>
+      <div class="hdr-clock">
+        <span class="live-tag">ON AIR</span><br />
+        <span id="wsClock">THU DEC 10 · 09:38</span>
       </div>
-    </nav>
+    </header>
 
-    <div class="win">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">LOAM_WORKSTATION.SYS — MULTI-AGENT HARNESS</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">TTY0</span>
+    <section class="ws-panel">
+      <div class="ws-bar">
+        <span>CURRENT CONDITIONS // LOAM ENGINE</span>
+        <span class="bar-meta">CLEAR TO SHIP · 100% DETERMINISTIC GATES</span>
       </div>
-      <div class="win-body">
+      <div class="ws-body">
         <div class="hero-grid">
           <div>
-            <div class="tag-row">
-              <span class="tag t-red">YAML-DRIVEN</span>
-              <span class="tag t-amber">OPEN WEIGHTS</span>
-              <span class="tag t-green">HARD GATES</span>
-              <span class="tag t-blue">~600 LOC</span>
+            <div class="big-cond">
+              <div class="sun-orb" aria-hidden="true"></div>
+              <h1>Grow custom AI crews from <span>plain YAML.</span></h1>
             </div>
-            <h1>Grow custom AI crews from plain YAML.</h1>
-            <p class="hero-copy">
-              A minimal, inspectable agentic harness with hard deterministic gates,
-              cross-model adversarial review, and 8 built-in plant presets — led by
-              <strong>moss</strong>, your model-agnostic coding CLI.
+            <p class="lede">
+              A sunny, zero-bloat multi-agent harness (~600 LOC) with hard verification gates,
+              cross-model adversarial review, and 8 built-in YAML presets — led by <strong>moss</strong>.
             </p>
-            <div class="install-strip">
+            <div class="cond-table">
+              <div class="cond-cell"><b>MODELS</b>Ollama · OpenRouter · Any</div>
+              <div class="cond-cell"><b>GATES</b>pytest · node --check</div>
+              <div class="cond-cell"><b>PRESETS</b>08 Built-In YAML</div>
+              <div class="cond-cell"><b>SANDBOX</b>Strict · trace.jsonl</div>
+            </div>
+            <div class="install-row">
               <code id="installCmd">pip install -e . &amp;&amp; moss</code>
-              <button class="btn" id="copyBtn">COPY</button>
+              <button class="ws-btn" id="copyBtn" type="button">COPY</button>
             </div>
           </div>
 
-          <div class="crt-wrap">
-            <div class="crt-tabs">
-              <div class="crt-tab-group">
-                <button class="crt-tab active" type="button" data-demo="moss">MOSS</button>
-                <button class="crt-tab" type="button" data-demo="nightshade">NIGHTSHADE</button>
-                <button class="crt-tab" type="button" data-demo="foxglove">FOXGLOVE</button>
+          <div class="feed-box">
+            <div class="feed-top">
+              <div class="ch-row">
+                <button class="ch-btn active" type="button" data-demo="moss">CH 01 MOSS</button>
+                <button class="ch-btn" type="button" data-demo="nightshade">CH 02 NIGHTSHADE</button>
+                <button class="ch-btn" type="button" data-demo="foxglove">CH 03 FOXGLOVE</button>
               </div>
-              <span style="font-size:10px;color:#557a5e;letter-spacing:0.08em;">LIVE DEMO</span>
+              <canvas id="radarCanvas" width="34" height="34" aria-hidden="true"></canvas>
             </div>
-            <div class="crt" id="heroCrt"></div>
+            <div class="feed-screen" id="feedScreen"></div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="win" id="specs">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">ARCHITECTURE // HARD VERIFICATION</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MOD 01–03</span>
+    <section class="ws-panel">
+      <div class="ws-bar">
+        <span>EXTENDED 8-PRESET FORECAST // CLICK ANY CARD</span>
+        <span class="bar-meta">LOAM/PRESETS/*.YAML</span>
       </div>
-      <div class="win-body">
-        <div class="spec-grid">
-          <div class="spec-box c1">
-            <div class="spec-idx">MODULE 01</div>
-            <h3>Deterministic Gates</h3>
-            <p>Wire <code>pytest</code>, <code>node --check</code> (with exact HTML line snippets), or JSON validators directly into any stage. Failures automatically loop back to the builder.</p>
+      <div class="ws-body">
+        <div class="forecast-grid" id="forecastGrid"></div>
+        <div class="detail-box">
+          <div class="detail-top">
+            <span class="detail-cmd" id="detailCmd"></span>
+            <span class="bar-meta" id="detailPipe" style="color:var(--mint);"></span>
           </div>
-          <div class="spec-box c2">
-            <div class="spec-idx">MODULE 02</div>
-            <h3>4 Stage Primitives</h3>
-            <p>Compose any workflow from <code>single</code>, <code>debate</code>, <code>gate</code>, and <code>parallel_review</code> in a 30-line YAML file — zero boilerplate Python.</p>
-          </div>
-          <div class="spec-box c3">
-            <div class="spec-idx">MODULE 03</div>
-            <h3>Sandboxed &amp; Traceable</h3>
-            <p>Strict workspace path boundaries, colored unified diffs, read-only <code>spawn_subagent</code> helpers, and full <code>trace.jsonl</code> logs on every run.</p>
+          <p class="detail-desc" id="detailDesc"></p>
+          <div class="yaml-box">
+            <button class="copy-sm" id="yamlCopyBtn" type="button">COPY YAML</button>
+            <span id="detailYaml"></span>
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="win" id="presets">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">CARTRIDGE BAY // 8 BUILT-IN PLANT PRESETS</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">YAML</span>
+    <section class="ws-panel">
+      <div class="ws-bar">
+        <span>REGIONAL MODEL ROUTER // OPEN WEIGHTS &amp; MIX-AND-MATCH</span>
+        <span class="bar-meta">LITELLM BACKEND</span>
       </div>
-      <div class="win-body">
-        <div class="preset-tabs" id="presetTabs"></div>
-        <div class="preset-meta">
-          <span class="preset-cmd" id="detailCmd"></span>
-          <span class="cat-badge" id="detailCat"></span>
-        </div>
-        <p class="preset-desc" id="detailDesc"></p>
-        <div class="pipeline-bar" id="detailStages"></div>
-        <div class="crt"><button class="crt-copy" id="yamlCopyBtn" type="button">COPY YAML</button><span id="detailYaml"></span></div>
-      </div>
-    </div>
-
-    <div class="win" id="models">
-      <div class="win-bar">
-        <span class="win-dots"><i></i><i></i><i></i></span>
-        <span class="win-title">MODEL ROUTER // OPEN WEIGHTS &amp; MIX-AND-MATCH</span>
-        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MULTI-LLM</span>
-      </div>
-      <div class="win-body">
-        <p class="hero-copy" style="margin-bottom: 16px;">
+      <div class="ws-body">
+        <p class="lede" style="margin-bottom: 12px;">
           Run 100% locally on Ollama / LM Studio / vLLM, or mix different model families per role so your read-only auditor never shares your builder's blind spots.
         </p>
-        <div class="crt"><button class="crt-copy" id="mixCopyBtn" type="button">COPY</button><span id="mixCode"><span class="crt-dim"># 100% local &amp; free via Ollama</span>
-<span class="crt-amber">$</span> moss --model ollama/qwen2.5-coder:32b
+        <div class="yaml-box">
+          <button class="copy-sm" id="mixCopyBtn" type="button">COPY</button>
+          <span id="mixCode"><span class="f-dim"># 100% local &amp; free via Ollama</span>
+<span class="f-gold">$</span> moss --model ollama/qwen2.5-coder:32b
 
-<span class="crt-dim"># Cross-model adversarial coding + review crew</span>
-<span class="crt-amber">$</span> moss "refactor auth middleware" --test-cmd "pytest" \
-    --agent-model <span class="crt-cyan">coder</span>=ollama/qwen2.5-coder:32b \
-    --agent-model <span class="crt-cyan">reviewer</span>=openrouter/mistralai/mistral-large-4-0 \
-    --agent-model <span class="crt-cyan">security</span>=openrouter/deepseek/deepseek-v3.2</span></div>
+<span class="f-dim"># Cross-model adversarial coding + review crew</span>
+<span class="f-gold">$</span> moss "refactor auth middleware" --test-cmd "pytest" \
+    --agent-model coder=ollama/qwen2.5-coder:32b \
+    --agent-model reviewer=openrouter/mistralai/mistral-large-4-0 \
+    --agent-model security=openrouter/deepseek/deepseek-v3.2</span>
+        </div>
       </div>
-    </div>
+    </section>
+  </div>
 
-    <footer>
-      <span>LOAM HARNESS // BRANCH: DESIGN/RETRO</span>
-      <span>MIT · LITELLM · PLAIN YAML</span>
-    </footer>
+  <div class="ticker" role="marquee" aria-label="Loam Broadcast Ticker">
+    <span class="ticker-label">LOAM ALERT</span>
+    <div class="ticker-track">
+      *** LOAM REV 0.1 *** CONFIG-DRIVEN MULTI-AGENT HARNESS *** 8 BUILT-IN YAML PRESETS: MOSS · NIGHTSHADE · ASTER · FOXGLOVE · SAGE · GORSE · BRAMBLE · REED *** HARD DETERMINISTIC GATES (PYTEST &amp; NODE --CHECK) *** MIX LOCAL OLLAMA + OPENROUTER MODELS PER ROLE *** ZERO VENDOR LOCK-IN ***
+    </div>
   </div>
 
   <script>
+    // Live WeatherStar broadcast clock
+    function tickClock() {
+      const d = new Date();
+      const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const mons = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      let h = d.getHours();
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      const m = String(d.getMinutes()).padStart(2, '0');
+      document.getElementById('wsClock').textContent =
+        `${days[d.getDay()]} ${mons[d.getMonth()]} ${d.getDate()} · ${h}:${m} ${ampm}`;
+    }
+    tickClock();
+    setInterval(tickClock, 15000);
+
+    // Mini animated Doppler radar sweep
+    (function initRadar() {
+      const c = document.getElementById('radarCanvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      let a = 0;
+      function frame() {
+        ctx.fillStyle = 'rgba(4, 19, 11, 0.24)';
+        ctx.fillRect(0, 0, 34, 34);
+        ctx.strokeStyle = 'rgba(89, 217, 142, 0.3)';
+        ctx.beginPath();
+        ctx.arc(17, 17, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        // Weather blip
+        ctx.fillStyle = '#f7c93b';
+        ctx.fillRect(21, 10, 3, 3);
+        ctx.fillStyle = '#6ef2a5';
+        ctx.fillRect(10, 21, 3, 2);
+        // Sweep arm
+        ctx.strokeStyle = '#6ef2a5';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(17, 17);
+        ctx.lineTo(17 + Math.cos(a) * 15, 17 + Math.sin(a) * 15);
+        ctx.stroke();
+        a += 0.06;
+        requestAnimationFrame(frame);
+      }
+      frame();
+    })();
+
+    // Live Channel Demos
+    const DEMOS = {
+      moss: [
+        '<span class="f-dim">CH 01 // MOSS CODING CREW // SANDBOX: SEALED</span>',
+        '<span class="f-dim">──────────────────────────────────────────────</span>',
+        '<span class="f-gold">MOSS&gt;</span> /crew add rate limiting with unit tests',
+        '<span class="f-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files',
+        '<span class="f-ok">[gate: pytest] PASS — 14 passed in 0.38s</span>',
+        '<span class="f-ok">[reviewer | mistral-large-4] APPROVED</span>',
+        '<span class="f-ok">[security | deepseek-v3.2] APPROVED (0 issues)</span>',
+        '<span class="f-gold">FORECAST:</span> 100% CLEAR TO SHIP <span class="cursor"></span>'
+      ],
+      nightshade: [
+        '<span class="f-dim">CH 02 // NIGHTSHADE STORM WATCH // READ-ONLY</span>',
+        '<span class="f-dim">──────────────────────────────────────────────</span>',
+        '<span class="f-gold">$</span> loam nightshade',
+        '<span class="f-dim">[sandbox]</span> write=OFF edit=OFF shell=OFF',
+        '<span class="f-err">[HIGH]</span> auth/session.py:84 timing leak detected',
+        '<span class="f-gold">[MED ]</span> api/upload.py:41 unvalidated path join',
+        '<span class="f-err">[ADVISORY]</span> 2 fixes required before merge <span class="cursor"></span>'
+      ],
+      foxglove: [
+        '<span class="f-dim">CH 03 // FOXGLOVE // PERSONAL DATA STORY</span>',
+        '<span class="f-dim">──────────────────────────────────────────────</span>',
+        '<span class="f-gold">$</span> loam foxglove apple_health_daily.csv -y',
+        '<span class="f-dim">[preview]</span> 1,517 days · 32 cols · 2022-2026',
+        '<span class="f-dim">[debate ]</span> Storyteller <-> DS -> SPEC_LOCKED',
+        '<span class="f-ok">[gate: node --check] PASS (0 syntax errors)</span>',
+        '<span class="f-ok">[qa reviewer] APPROVED</span>',
+        '<span class="f-gold">READY&gt;</span> open runs/foxglove/index.html <span class="cursor"></span>'
+      ]
+    };
+    const feedEl = document.getElementById('feedScreen');
+    let timer = null;
+    function playDemo(key) {
+      if (timer) clearInterval(timer);
+      document.querySelectorAll('.ch-btn').forEach((b) => b.classList.toggle('active', b.dataset.demo === key));
+      const lines = DEMOS[key] || DEMOS.moss;
+      feedEl.innerHTML = '';
+      let i = 0;
+      timer = setInterval(() => {
+        feedEl.innerHTML += (i === 0 ? '' : '\n') + lines[i];
+        i++;
+        if (i >= lines.length) { clearInterval(timer); timer = null; }
+      }, 85);
+    }
+    document.querySelectorAll('.ch-btn').forEach((b) => b.addEventListener('click', () => playDemo(b.dataset.demo)));
+    playDemo('moss');
+
     const PRESETS = [
       {
-        name: 'moss',
-        category: 'CODING',
-        color: '#2d7a47',
+        name: 'moss', icon: '☀', category: 'Coding',
         cmd: '$ moss "add input validation" --test-cmd pytest',
-        desc: 'Interactive coding REPL and multi-stage coding crew. Implements changes with diff previews, runs your deterministic test gate, then audits with read-only Reviewer & Security agents.',
-        stages: 'PIPELINE: implement (single) -> tests (gate) -> audit (parallel_review)',
+        pipe: 'implement -> pytest gate -> reviewer + security',
+        desc: 'Interactive coding REPL and multi-stage coding crew: implements changes with diff previews, runs your test gate, then audits with read-only Reviewer & Security.',
         yaml: `name: moss
 workspace: cwd
 interactive_agent: coder
@@ -688,12 +717,10 @@ stages:
     approve_marker: APPROVED`
       },
       {
-        name: 'nightshade',
-        category: 'SECURITY',
-        color: '#d1492f',
+        name: 'nightshade', icon: '⚡', category: 'Security',
         cmd: '$ loam nightshade',
-        desc: 'Read-only Application Security & Architecture Auditor inspecting your current git diff for injection, path traversal, auth bypasses, and logic regressions.',
-        stages: 'PIPELINE: audit (parallel_review, read-only)',
+        pipe: 'read-only security + architecture audit',
+        desc: 'Storm-watch read-only Application Security & Architecture Auditor inspecting your current git diff for injection, traversal, and logic bugs.',
         yaml: `name: nightshade
 workspace: cwd
 stages:
@@ -704,12 +731,10 @@ stages:
     max_rounds: 1`
       },
       {
-        name: 'aster',
-        category: 'DATA',
-        color: '#2b679e',
+        name: 'aster', icon: '🌤', category: 'Data -> App',
         cmd: '$ loam aster data/sales.csv -y',
-        desc: 'Drop any CSV and get a standalone offline interactive web app: PM + Data Scientist debate format, crunch real Python numbers into model.json, design index.html, and pass node --check + QA.',
-        stages: 'PIPELINE: discovery (debate) -> analyze (single) -> design (single) -> qa_review (html_js)',
+        pipe: 'PM <-> DS -> analyze -> design -> node --check',
+        desc: 'Drop any CSV and get a standalone offline interactive web app with real Python analytics and deterministic JS syntax validation.',
         yaml: `name: aster
 workspace: run_dir
 input_mode: csv
@@ -722,7 +747,6 @@ stages:
   - id: analyze
     type: single
     agent: ds
-    required_files: [analysis.md, model.json]
   - id: design
     type: single
     agent: designer
@@ -730,16 +754,13 @@ stages:
   - id: qa_review
     type: parallel_review
     agents: [reviewer]
-    fixer_agent: designer
     validator: html_js`
       },
       {
-        name: 'foxglove',
-        category: 'PERSONAL-DATA',
-        color: '#7d4580',
-        cmd: '$ loam foxglove data/apple_health_daily.csv -y',
-        desc: 'Personal Data & Life-Log Studio for Apple Health, Spotify, Netflix, or financial exports. Crafts an interactive multi-year story instead of a dry BI dashboard.',
-        stages: 'PIPELINE: story_arc (debate) -> analyze (single) -> build_story (single) -> qa_review (html_js)',
+        name: 'foxglove', icon: '🌅', category: 'Personal Data',
+        cmd: '$ loam foxglove apple_health_daily.csv -y',
+        pipe: 'storyteller <-> DS -> narrative HTML + QA',
+        desc: 'Personal Data & Life-Log Studio for Apple Health, Spotify, or Netflix exports — turns years of logs into an interactive story.',
         yaml: `name: foxglove
 workspace: run_dir
 input_mode: csv
@@ -755,19 +776,13 @@ stages:
   - id: build_story
     type: single
     agent: designer
-    post_hook: inject_model_json
-  - id: qa_review
-    type: parallel_review
-    agents: [reviewer]
-    validator: html_js`
+    post_hook: inject_model_json`
       },
       {
-        name: 'sage',
-        category: 'RESEARCH',
-        color: '#c4831b',
+        name: 'sage', icon: '🧭', category: 'Research',
         cmd: '$ loam sage "compare sqlite vs duckdb"',
+        pipe: 'researcher <-> skeptic -> brief.md',
         desc: 'Deep Research & Fact-Check crew pairing a Lead Researcher with a Skeptic before synthesizing a citation-backed brief.',
-        stages: 'PIPELINE: research_debate (debate) -> synthesize (single)',
         yaml: `name: sage
 workspace: run_dir
 stages:
@@ -782,12 +797,10 @@ stages:
     required_files: [brief.md]`
       },
       {
-        name: 'gorse',
-        category: 'TESTING',
-        color: '#257c7c',
-        cmd: '$ loam gorse "cover edge cases in parser.py" --test-cmd pytest',
-        desc: 'Scouts untested code paths, writes deterministic tests, loops until your test gate passes, and reviews assertion quality.',
-        stages: 'PIPELINE: scout_gaps (single) -> write_tests (single) -> test_gate (shell) -> qa_review',
+        name: 'gorse', icon: '🛡', category: 'Testing',
+        cmd: '$ loam gorse "cover edge cases" --test-cmd pytest',
+        pipe: 'scout -> write tests -> pytest gate -> QA',
+        desc: 'Scouts untested code paths, writes deterministic unit tests, loops until your test gate is green, and reviews assertions.',
         yaml: `name: gorse
 workspace: cwd
 stages:
@@ -800,16 +813,13 @@ stages:
   - id: test_gate
     type: gate
     validator: shell
-    command: "{test_cmd}"
-    on_fail: { loop_to: write_tests, max_retries: 2 }`
+    command: "{test_cmd}"`
       },
       {
-        name: 'bramble',
-        category: 'MAINTENANCE',
-        color: '#6b752d',
-        cmd: '$ loam bramble "migrate v1 config to v2" --test-cmd pytest',
-        desc: 'Maps every impacted call site across a codebase, applies clean incremental edits, verifies tests, and checks for missed references.',
-        stages: 'PIPELINE: map (single) -> migrate (single) -> verify (shell) -> review (parallel_review)',
+        name: 'bramble', icon: '🗺', category: 'Migrate',
+        cmd: '$ loam bramble "migrate v1 to v2" --test-cmd pytest',
+        pipe: 'map -> migrate -> test gate -> diff review',
+        desc: 'Maps every impacted call site across a repo, applies clean incremental edits, verifies tests, and checks for missed references.',
         yaml: `name: bramble
 workspace: cwd
 stages:
@@ -822,18 +832,13 @@ stages:
   - id: verify
     type: gate
     validator: shell
-    command: "{test_cmd}"
-  - id: review
-    type: parallel_review
-    agents: [reviewer]`
+    command: "{test_cmd}"`
       },
       {
-        name: 'reed',
-        category: 'WRITING',
-        color: '#9e5230',
+        name: 'reed', icon: '✍', category: 'Writing',
         cmd: '$ loam reed "write RFC for plugin hooks"',
+        pipe: 'outliner <-> editor -> draft -> copy review',
         desc: 'Editorial & Spec crew pairing an Outliner with a ruthless Editor before drafting and copy-checking the final piece.',
-        stages: 'PIPELINE: editorial_meeting (debate) -> draft (single) -> editorial_review (parallel_review)',
         yaml: `name: reed
 workspace: run_dir
 stages:
@@ -845,132 +850,46 @@ stages:
   - id: draft
     type: single
     agent: drafter
-    required_files: [draft.md]
-  - id: editorial_review
-    type: parallel_review
-    agents: [checker]
-    fixer_agent: drafter`
+    required_files: [draft.md]`
       }
     ];
 
-    const tabsEl = document.getElementById('presetTabs');
+    const gridEl = document.getElementById('forecastGrid');
     const cmdEl = document.getElementById('detailCmd');
-    const catEl = document.getElementById('detailCat');
+    const pipeEl = document.getElementById('detailPipe');
     const descEl = document.getElementById('detailDesc');
-    const stagesEl = document.getElementById('detailStages');
     const yamlEl = document.getElementById('detailYaml');
 
     function selectPreset(i) {
       const p = PRESETS[i];
-      document.querySelectorAll('.tab-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
+      document.querySelectorAll('.fc-card').forEach((c, idx) => c.classList.toggle('active', idx === i));
       cmdEl.textContent = p.cmd;
-      catEl.textContent = p.category;
-      catEl.style.background = p.color;
+      pipeEl.textContent = p.pipe;
       descEl.textContent = p.desc;
-      stagesEl.textContent = p.stages;
       yamlEl.textContent = p.yaml;
     }
 
     PRESETS.forEach((p, idx) => {
       const btn = document.createElement('button');
-      btn.className = 'tab-btn';
-      btn.innerHTML = `<span class="tab-dot" style="background:${p.color}"></span>${String(idx + 1).padStart(2, '0')} ${p.name.toUpperCase()}`;
+      btn.type = 'button';
+      btn.className = 'fc-card';
+      btn.innerHTML = `<div class="fc-day"><span>${p.name}</span><span>0${idx + 1}</span></div><div class="fc-body"><span class="fc-icon">${p.icon}</span><div class="fc-cat">${p.category}</div></div>`;
       btn.addEventListener('click', () => selectPreset(idx));
-      tabsEl.appendChild(btn);
+      gridEl.appendChild(btn);
     });
     selectPreset(0);
 
-    function wireCopy(btnId, textFn, label) {
-      const btn = document.getElementById(btnId);
+    function wireCopy(id, getText, label) {
+      const btn = document.getElementById(id);
       btn.addEventListener('click', () => {
-        navigator.clipboard.writeText(textFn());
-        btn.textContent = 'OK!';
-        setTimeout(() => (btn.textContent = label), 1400);
+        navigator.clipboard.writeText(getText());
+        btn.textContent = 'COPIED!';
+        setTimeout(() => (btn.textContent = label), 1300);
       });
     }
     wireCopy('copyBtn', () => document.getElementById('installCmd').textContent, 'COPY');
     wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
     wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
-
-    // Interactive CRT hero demo switcher
-    const DEMOS = {
-      moss: [
-        '<span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON  //  LITELLM</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '          <span class="crt-cyan">·        ✦              ·</span>',
-        '              /\\               /\\',
-        '        /\\   /  \\    /\\       /  \\   /\\',
-        '   /\\  /  \\_/    \\__/  \\  /\\_/    \\_/  \\',
-        '  /  \\/  ♣   ✿   ♣    ✿ \\/   ♣    ✿   ♣ \\',
-        ' <span class="crt-amber">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>',
-        '',
-        '<span class="crt-amber">MOSS&gt;</span> /crew add rate limiting with unit tests',
-        '<span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files',
-        '<span class="crt-cyan">[gate: pytest]</span> PASS (14 passed in 0.39s)',
-        '[reviewer | mistral-large] APPROVED',
-        '[security | deepseek-v3.2] APPROVED',
-        '<span class="crt-amber">MOSS&gt;</span> <span class="cursor"></span>'
-      ],
-      nightshade: [
-        '<span class="crt-dim">LOAM OS 0.1  //  NIGHTSHADE  //  READ-ONLY AUDIT</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '<span class="crt-amber">$</span> loam nightshade',
-        '<span class="crt-dim">[sandbox]</span> write_file=OFF edit_file=OFF shell=OFF',
-        '<span class="crt-cyan">[git]</span> inspecting 3 modified files (+142 / -19)...',
-        '<span class="crt-red">[HIGH]</span> auth/session.py:84 — timing leak (use hmac.compare_digest)',
-        '<span class="crt-amber">[MED ]</span> api/upload.py:41  — unvalidated filename path join',
-        '<span class="crt-dim">[reviewer | mistral-large]</span> 0 regressions, 1 missing test',
-        '<span class="crt-red">[AUDIT]</span> REJECTED — 2 fixes required before merge',
-        '<span class="crt-amber">NIGHTSHADE&gt;</span> <span class="cursor"></span>'
-      ],
-      foxglove: [
-        '<span class="crt-dim">LOAM OS 0.1  //  FOXGLOVE  //  PERSONAL DATA STUDIO</span>',
-        '<span class="crt-dim">────────────────────────────────────────────────</span>',
-        '<span class="crt-amber">$</span> loam foxglove data/apple_health_daily.csv -y',
-        '<span class="crt-cyan">[preview]</span> 1,517 days · 32 cols · 2022-10-15 -> 2026-12-09',
-        '<span class="crt-dim">[debate ]</span> Storyteller <-> DS -> SPEC_LOCKED ("Four Years of You")',
-        '<span class="crt-dim">[analyze]</span> wrote analyze.py -> analysis.md + model.json (65 KB)',
-        '<span class="crt-dim">[design ]</span> built standalone offline index.html + MODEL_DATA',
-        '<span class="crt-cyan">[gate: node --check]</span> PASS — 0 syntax errors (436 lines)',
-        '[qa reviewer] APPROVED',
-        '<span class="crt-amber">READY&gt;</span> open runs/foxglove_apple_health/index.html <span class="cursor"></span>'
-      ]
-    };
-    const heroCrt = document.getElementById('heroCrt');
-    let demoTimer = null;
-    function playDemo(key) {
-      if (demoTimer) clearInterval(demoTimer);
-      document.querySelectorAll('.crt-tab').forEach((b) => b.classList.toggle('active', b.dataset.demo === key));
-      const lines = DEMOS[key] || DEMOS.moss;
-      heroCrt.innerHTML = '';
-      let idx = 0;
-      demoTimer = setInterval(() => {
-        heroCrt.innerHTML += (idx === 0 ? '' : '\n') + lines[idx];
-        idx++;
-        if (idx >= lines.length) {
-          clearInterval(demoTimer);
-          demoTimer = null;
-        }
-      }, 80);
-    }
-    document.querySelectorAll('.crt-tab').forEach((btn) => {
-      btn.addEventListener('click', () => playDemo(btn.dataset.demo));
-    });
-    playDemo('moss');
-
-    // Dark / Light mode toggle with localStorage persistence
-    const root = document.documentElement;
-    const themeBtn = document.getElementById('themeBtn');
-    function applyTheme(t) {
-      root.setAttribute('data-theme', t);
-      themeBtn.textContent = t === 'dark' ? 'LIGHT MODE' : 'DARK MODE';
-      try { localStorage.setItem('loam-retro-theme', t); } catch (_) {}
-    }
-    const saved = (() => { try { return localStorage.getItem('loam-retro-theme'); } catch (_) { return null; } })();
-    applyTheme(saved === 'dark' ? 'dark' : 'light');
-    themeBtn.addEventListener('click', () => {
-      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-    });
   </script>
 </body>
 </html>
