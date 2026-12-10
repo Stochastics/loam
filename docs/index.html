@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Oswald:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js"></script>
   <style>
     :root {
       --sky-deep: #0e2460;
@@ -933,13 +934,13 @@ stages:
     wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
     wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
 
-    // Lush 1994 WeatherStar FM Rhodes + Stereo Chorus/Reverb + Fretless Bass + Swung Brushes (Web Audio API)
+    // Real Studio-Sampled Rhodes + Upright Bass + Mellotron Strings (MusyngKite SoundFont via soundfont-player)
     (function initWeatherJazz() {
       const btn = document.getElementById('jazzBtn');
       const readout = document.getElementById('chordReadout');
       if (!btn || !readout) return;
 
-      // Non-functional chromatic / Lydian-dominant / altered progression with top-line melody hints
+      // Non-functional chromatic / Lydian-dominant / altered progression with top-line melody
       const PROGRESSION = [
         { name: 'Dbmaj9#11',  bass: 37, notes: [53, 56, 60, 63, 67], mel: [72, 75, 79, 77] },
         { name: 'E13#11',     bass: 40, notes: [56, 62, 66, 70, 73], mel: [78, 76, 73, 70] },
@@ -952,230 +953,119 @@ stages:
       ];
 
       let ac = null;
-      let master = null;
-      let dryBus = null;
-      let wetBus = null;
+      let rhodes = null;
+      let bassInst = null;
+      let strings = null;
+      let loading = false;
       let playing = false;
       let stepTimer = null;
       let barIdx = 0;
 
-      function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-
-      function createStudioReverb(ctx) {
-        const seconds = 2.1;
+      function createWarmRoom(ctx) {
+        const seconds = 1.9;
         const len = Math.floor(ctx.sampleRate * seconds);
-        const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
         for (let ch = 0; ch < 2; ch++) {
-          const data = impulse.getChannelData(ch);
+          const d = buf.getChannelData(ch);
           for (let i = 0; i < len; i++) {
-            const decay = Math.pow(1 - i / len, 2.8);
-            data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.0) * 0.35;
           }
         }
         const conv = ctx.createConvolver();
-        conv.buffer = impulse;
+        conv.buffer = buf;
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2600;
+        lp.frequency.value = 2800;
         conv.connect(lp);
         return { input: conv, output: lp };
       }
 
-      function setupAudio() {
+      async function loadInstruments() {
+        if (rhodes && bassInst && strings) return true;
+        if (!window.Soundfont) {
+          readout.textContent = 'OFFLINE (NO CDN)';
+          return false;
+        }
+        loading = true;
+        btn.textContent = '… LOADING SAMPLES';
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ac = new AudioCtx();
-        const comp = ac.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.ratio.value = 3.5;
-
-        master = ac.createGain();
+        const master = ac.createGain();
         master.gain.value = 0.9;
-
-        dryBus = ac.createGain();
-        dryBus.gain.value = 0.85;
-
-        wetBus = ac.createGain();
-        wetBus.gain.value = 0.34;
-        const rev = createStudioReverb(ac);
-
-        dryBus.connect(comp);
-        wetBus.connect(rev.input);
-        rev.output.connect(comp);
-        comp.connect(master);
+        const dry = ac.createGain();
+        dry.gain.value = 0.88;
+        const wet = ac.createGain();
+        wet.gain.value = 0.28;
+        const room = createWarmRoom(ac);
+        dry.connect(master);
+        wet.connect(room.input);
+        room.output.connect(master);
         master.connect(ac.destination);
-      }
 
-      // Warm FM DX7 / Fender Rhodes Mk1 voice with stereo tremolo
-      function playRhodes(midi, when, dur, vel, panVal) {
-        const freq = mtof(midi);
-        const carrier = ac.createOscillator();
-        const mod = ac.createOscillator();
-        const modGain = ac.createGain();
-        const sub = ac.createOscillator();
-        const subGain = ac.createGain();
-        const lp = ac.createBiquadFilter();
-        const amp = ac.createGain();
-        const panner = ac.createStereoPanner ? ac.createStereoPanner() : null;
+        const bus = ac.createGain();
+        bus.connect(dry);
+        bus.connect(wet);
 
-        carrier.type = 'sine';
-        carrier.frequency.setValueAtTime(freq, when);
-
-        // Classic 14:1 / 2:1 Rhodes bell transient via FM
-        mod.type = 'sine';
-        mod.frequency.setValueAtTime(freq * 2, when);
-        modGain.gain.setValueAtTime(freq * 1.15, when);
-        modGain.gain.exponentialRampToValueAtTime(freq * 0.08, when + 0.16);
-        modGain.gain.exponentialRampToValueAtTime(0.01, when + dur);
-
-        sub.type = 'sine';
-        sub.frequency.setValueAtTime(freq * 0.5, when);
-        subGain.gain.value = 0.16;
-
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(2400, when);
-        lp.frequency.exponentialRampToValueAtTime(780, when + dur);
-
-        amp.gain.setValueAtTime(0.0001, when);
-        amp.gain.linearRampToValueAtTime(vel, when + 0.014);
-        amp.gain.exponentialRampToValueAtTime(vel * 0.52, when + 0.38);
-        amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-        mod.connect(modGain);
-        modGain.connect(carrier.frequency);
-        carrier.connect(lp);
-        sub.connect(subGain);
-        subGain.connect(lp);
-        lp.connect(amp);
-
-        if (panner) {
-          panner.pan.setValueAtTime(panVal || 0, when);
-          amp.connect(panner);
-          panner.connect(dryBus);
-          panner.connect(wetBus);
-        } else {
-          amp.connect(dryBus);
-          amp.connect(wetBus);
-        }
-
-        carrier.start(when); mod.start(when); sub.start(when);
-        carrier.stop(when + dur + 0.08);
-        mod.stop(when + dur + 0.08);
-        sub.stop(when + dur + 0.08);
-      }
-
-      // Warm fretless jazz bass with subtle slide
-      function playBass(midi, prevMidi, when, dur) {
-        const osc = ac.createOscillator();
-        const sub = ac.createOscillator();
-        const lp = ac.createBiquadFilter();
-        const gain = ac.createGain();
-
-        osc.type = 'sawtooth';
-        sub.type = 'sine';
-        const f = mtof(midi);
-        const prevF = prevMidi ? mtof(prevMidi) : f;
-        osc.frequency.setValueAtTime(prevF, when);
-        osc.frequency.exponentialRampToValueAtTime(f, when + 0.045);
-        sub.frequency.setValueAtTime(prevF, when);
-        sub.frequency.exponentialRampToValueAtTime(f, when + 0.045);
-
-        lp.type = 'lowpass';
-        lp.Q.value = 2.2;
-        lp.frequency.setValueAtTime(520, when);
-        lp.frequency.exponentialRampToValueAtTime(210, when + dur);
-
-        gain.gain.setValueAtTime(0.0001, when);
-        gain.gain.linearRampToValueAtTime(0.22, when + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.14, when + dur * 0.7);
-        gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-
-        osc.connect(lp);
-        sub.connect(lp);
-        lp.connect(gain);
-        gain.connect(dryBus);
-        osc.start(when); sub.start(when);
-        osc.stop(when + dur + 0.06); sub.stop(when + dur + 0.06);
-      }
-
-      function playSoftKick(when) {
-        const osc = ac.createOscillator();
-        const g = ac.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(112, when);
-        osc.frequency.exponentialRampToValueAtTime(44, when + 0.14);
-        g.gain.setValueAtTime(0.24, when);
-        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.19);
-        osc.connect(g); g.connect(dryBus);
-        osc.start(when); osc.stop(when + 0.22);
-      }
-
-      function playBrush(when, accent, isSnare) {
-        const dur = isSnare ? 0.11 : 0.06;
-        const len = Math.floor(ac.sampleRate * dur);
-        const buf = ac.createBuffer(1, len, ac.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.28));
-        const src = ac.createBufferSource();
-        src.buffer = buf;
-        const bp = ac.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = isSnare ? 2600 : 7200;
-        bp.Q.value = isSnare ? 1.1 : 2.2;
-        const g = ac.createGain();
-        const peak = isSnare ? 0.055 : (accent ? 0.042 : 0.022);
-        g.gain.setValueAtTime(peak, when);
-        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-        src.connect(bp); bp.connect(g);
-        g.connect(dryBus); g.connect(wetBus);
-        src.start(when);
+        const opts = { soundfont: 'MusyngKite', destination: bus };
+        [rhodes, bassInst, strings] = await Promise.all([
+          window.Soundfont.instrument(ac, 'electric_piano_1', opts),
+          window.Soundfont.instrument(ac, 'electric_bass_finger', { soundfont: 'MusyngKite', destination: dry }),
+          window.Soundfont.instrument(ac, 'string_ensemble_1', opts)
+        ]);
+        loading = false;
+        return true;
       }
 
       function scheduleBar() {
-        if (!playing || !ac) return;
+        if (!playing || !ac || !rhodes) return;
         const chord = PROGRESSION[barIdx % PROGRESSION.length];
         const nextChord = PROGRESSION[(barIdx + 1) % PROGRESSION.length];
         readout.textContent = chord.name;
-        const now = ac.currentTime + 0.05;
-        const beat = 0.63; // ~95 BPM smooth WeatherStar pocket
+        const now = ac.currentTime + 0.06;
+        const beat = 0.64; // ~94 BPM smooth WeatherStar groove
         const barDur = beat * 4;
 
-        // Warm rolled Rhodes chord on beat 1 + airy syncopated comp on the "&" of 2
+        // Real sampled Fender Rhodes rolled chord + syncopated comp
         chord.notes.forEach((n, i) => {
-          const pan = -0.35 + (i / Math.max(chord.notes.length - 1, 1)) * 0.7;
-          playRhodes(n, now + i * 0.032, beat * 2.7, 0.072, pan);
-          playRhodes(n, now + beat * 2.66 + i * 0.022, beat * 1.45, 0.048, -pan);
+          rhodes.play(n, now + i * 0.032, { duration: beat * 2.7, gain: 0.72 });
+          rhodes.play(n, now + beat * 2.66 + i * 0.022, { duration: beat * 1.45, gain: 0.46 });
         });
 
-        // Tasteful Rhodes top-line motif (swung 8ths)
+        // Subtle Mellotron-style tape strings swelling softly behind upper extensions
+        chord.notes.slice(1, 4).forEach((n) => {
+          strings.play(n + 12, now + 0.08, { duration: barDur * 0.92, gain: 0.14 });
+        });
+
+        // Tasteful Rhodes top-line motif
         if (chord.mel) {
-          playRhodes(chord.mel[0], now + beat * 0.66, beat * 0.9, 0.055, 0.22);
-          playRhodes(chord.mel[1], now + beat * 1.66, beat * 0.7, 0.048, -0.18);
-          playRhodes(chord.mel[2], now + beat * 2.33, beat * 1.1, 0.058, 0.25);
-          playRhodes(chord.mel[3], now + beat * 3.66, beat * 0.75, 0.045, -0.2);
+          rhodes.play(chord.mel[0], now + beat * 0.66, { duration: beat * 0.95, gain: 0.52 });
+          rhodes.play(chord.mel[1], now + beat * 1.66, { duration: beat * 0.72, gain: 0.45 });
+          rhodes.play(chord.mel[2], now + beat * 2.33, { duration: beat * 1.15, gain: 0.56 });
+          rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
         }
 
-        // Fretless bass with smooth chromatic slide into next root
-        playBass(chord.bass, null, now, beat * 1.9);
-        playBass(chord.bass + 7, chord.bass, now + beat * 2, beat * 0.92);
-        playBass(nextChord.bass + 1, chord.bass + 7, now + beat * 3, beat * 0.92);
-
-        // Soft jazz pocket drums: kick on 1 & 2.66, brush snare on 2 & 4, swung ride
-        playSoftKick(now);
-        playSoftKick(now + beat * 2.66);
-        playBrush(now + beat * 1, true, true);
-        playBrush(now + beat * 3, true, true);
-        [0, 1, 1.66, 2, 3, 3.66].forEach((b, idx) => {
-          playBrush(now + b * beat, idx === 0 || idx === 3, false);
-        });
+        // Real sampled fingered jazz bass walking chromatically into the next root
+        bassInst.play(chord.bass, now, { duration: beat * 1.85, gain: 0.92 });
+        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.78 });
+        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.78 });
 
         barIdx++;
         stepTimer = setTimeout(scheduleBar, barDur * 1000);
       }
 
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
+        if (loading) return;
         if (!playing) {
-          if (!ac) setupAudio();
-          if (ac.state === 'suspended') ac.resume();
+          try {
+            const ok = await loadInstruments();
+            if (!ok) { btn.textContent = '♪ 8s JAZZ: OFF'; return; }
+          } catch (err) {
+            loading = false;
+            btn.textContent = '♪ 8s JAZZ: OFF';
+            readout.textContent = 'LOAD ERR';
+            return;
+          }
+          if (ac.state === 'suspended') await ac.resume();
           playing = true;
           btn.classList.add('playing');
           btn.textContent = '■ 8s JAZZ: ON';
@@ -1184,6 +1074,9 @@ stages:
           playing = false;
           if (stepTimer) clearTimeout(stepTimer);
           stepTimer = null;
+          if (rhodes) rhodes.stop();
+          if (bassInst) bassInst.stop();
+          if (strings) strings.stop();
           btn.classList.remove('playing');
           btn.textContent = '♪ 8s JAZZ: OFF';
           readout.textContent = '';
