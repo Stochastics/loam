@@ -946,9 +946,9 @@ stages:
         { name: 'E13#11',     bass: 40, notes: [56, 62, 66, 70, 73], mel: [78, 76, 73, 70] },
         { name: 'Eb7#9b13',   bass: 39, notes: [55, 61, 66, 71],     mel: [78, 75, 71, 73] },
         { name: 'Gbmaj13#11', bass: 42, notes: [58, 61, 65, 68, 72], mel: [75, 77, 80, 77] },
-        { name: 'A13b9',      bass: 33, notes: [55, 58, 61, 66],     mel: [73, 70, 66, 69] },
+        { name: 'A13b9',      bass: 45, notes: [55, 58, 61, 66],     mel: [73, 70, 66, 69] },
         { name: 'F#m11',      bass: 42, notes: [52, 57, 59, 61, 68], mel: [71, 73, 76, 73] },
-        { name: 'B7#5#9',     bass: 35, notes: [57, 62, 63, 67],     mel: [74, 71, 67, 69] },
+        { name: 'B7#5#9',     bass: 47, notes: [57, 62, 63, 67],     mel: [74, 71, 67, 69] },
         { name: 'Abmaj9#11',  bass: 44, notes: [55, 58, 60, 62, 67], mel: [74, 72, 70, 67] }
       ];
 
@@ -1006,10 +1006,15 @@ stages:
         bus.connect(dry);
         bus.connect(wet);
 
+        const bassFilter = ac.createBiquadFilter();
+        bassFilter.type = 'lowpass';
+        bassFilter.frequency.value = 380;
+        bassFilter.connect(dry);
+
         const opts = { soundfont: 'MusyngKite', destination: bus };
         [rhodes, bassInst, strings] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', opts),
-          window.Soundfont.instrument(ac, 'electric_bass_finger', { soundfont: 'MusyngKite', destination: dry }),
+          window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
           window.Soundfont.instrument(ac, 'string_ensemble_1', opts)
         ]);
         loading = false;
@@ -1044,10 +1049,10 @@ stages:
           rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
         }
 
-        // Real sampled fingered jazz bass walking chromatically into the next root
-        bassInst.play(chord.bass, now, { duration: beat * 1.85, gain: 0.92 });
-        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.78 });
-        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.78 });
+        // Soft, warm upright bass sitting gently under the Rhodes
+        bassInst.play(chord.bass, now, { duration: beat * 1.9, gain: 0.36 });
+        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.28 });
+        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.26 });
 
         barIdx++;
         stepTimer = setTimeout(scheduleBar, barDur * 1000);
