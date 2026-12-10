@@ -8,8 +8,11 @@ from pathlib import Path
 import shutil
 from typing import Any
 
-from loam.config import AgentConfig, StageConfig, WorkflowConfig
+from loam.config import AgentConfig, StageConfig, WorkflowConfig, load_user_config
 from loam.harness import Harness
+from loam.mcp import MCPManager
+from loam.memory import load_memory
+from loam.skills import load_skills_block
 from loam.tools import ToolRegistry, create_default_tools, create_spawn_subagent_tool
 from loam.validators import (
     capture_git_changes,
@@ -56,6 +59,7 @@ class WorkflowEngine:
         *,
         default_model: str,
         model_overrides: dict[str, str] | None = None,
+        extra_skills: tuple[str, ...] | list[str] = (),
         stream: bool = True,
         auto_approve: bool = False,
         on_stage: Callable[[str], None] | None = None,
@@ -71,6 +75,7 @@ class WorkflowEngine:
         self.workflow = workflow
         self.default_model = default_model
         self.model_overrides = model_overrides or {}
+        self.extra_skills = tuple(extra_skills)
         self.stream = stream
         self.auto_approve = auto_approve
         self.on_stage = on_stage
@@ -86,7 +91,34 @@ class WorkflowEngine:
     def _model_for(self, agent_cfg: AgentConfig) -> str:
         return self.model_overrides.get(agent_cfg.id) or agent_cfg.model or self.default_model
 
-    def _build_agent(self, agent_cfg: AgentConfig, workspace: Path) -> Harness:
+    def _compose_system_prompt(
+        self,
+        agent_cfg: AgentConfig,
+        memory_block: str,
+        base_cwd: Path,
+    ) -> str:
+        parts = [agent_cfg.prompt]
+        user_cfg = load_user_config()
+        default_skills = tuple(user_cfg.get("skills") or ())
+        combined_skills = list(
+            dict.fromkeys([*default_skills, *self.workflow.skills, *self.extra_skills, *agent_cfg.skills])
+        )
+        skills_block = load_skills_block(combined_skills, cwd=base_cwd)
+        if skills_block:
+            parts.append(skills_block)
+        if memory_block:
+            parts.append(memory_block)
+        return "\n\n".join(p for p in parts if p)
+
+    def _build_agent(
+        self,
+        agent_cfg: AgentConfig,
+        workspace: Path,
+        *,
+        base_cwd: Path,
+        memory_block: str = "",
+        mcp_manager: MCPManager | None = None,
+    ) -> Harness:
         model = self._model_for(agent_cfg)
         base_tools = create_default_tools(workspace, strict_workspace=self.workflow.strict_workspace)
         registry = base_tools.subset(agent_cfg.tools)
@@ -98,9 +130,14 @@ class WorkflowEngine:
                     strict_workspace=self.workflow.strict_workspace,
                 )
             )
+        if mcp_manager is not None:
+            allowed_mcp = set(agent_cfg.mcp_servers)
+            for tool in mcp_manager._tools:
+                if not allowed_mcp or any(tool.name.startswith(f"mcp_{srv}_") for srv in allowed_mcp):
+                    registry.register(tool)
         return Harness(
             model=model,
-            system_prompt=agent_cfg.prompt,
+            system_prompt=self._compose_system_prompt(agent_cfg, memory_block, base_cwd),
             tools=registry,
             max_steps=agent_cfg.max_steps,
         )
@@ -204,50 +241,84 @@ class WorkflowEngine:
             **(variables or {}),
         }
 
-        agents_map = {aid: self._build_agent(acfg, workspace) for aid, acfg in self.workflow.agents.items()}
-        result = RunResult(workflow_name=self.workflow.name, workspace=workspace, approved=True)
+        memory_block = (
+            load_memory(base_cwd, extra_files=self.workflow.memory_files)
+            if self.workflow.memory_enabled
+            else ""
+        )
 
-        stage_by_id = {st.id: st for st in self.workflow.stages}
+        mcp_manager: MCPManager | None = None
+        if self.workflow.mcp_servers:
+            mcp_manager = MCPManager(self.workflow.mcp_servers, cwd=workspace)
+            mcp_tools = mcp_manager.start_all()
+            trace.log("mcp_started", servers=[s.name for s in self.workflow.mcp_servers], tools=len(mcp_tools))
 
-        for stage in self.workflow.stages:
-            if self.on_stage is not None:
-                self.on_stage(f"Stage: {stage.id} ({stage.type})")
-            trace.log("stage_start", stage=stage.id, type=stage.type)
+        try:
+            agents_map = {
+                aid: self._build_agent(
+                    acfg,
+                    workspace,
+                    base_cwd=base_cwd,
+                    memory_block=memory_block,
+                    mcp_manager=mcp_manager,
+                )
+                for aid, acfg in self.workflow.agents.items()
+            }
+            result = RunResult(workflow_name=self.workflow.name, workspace=workspace, approved=True)
 
-            if stage.type == "single":
-                out = self._run_single(stage, agents_map, workspace, ctx, trace)
-                result.stage_outputs[stage.id] = out
-                ctx[f"stage_{stage.id}"] = out
+            stage_by_id = {st.id: st for st in self.workflow.stages}
 
-            elif stage.type == "debate":
-                out = self._run_debate(stage, agents_map, workspace, ctx, trace)
-                result.stage_outputs[stage.id] = out
-                ctx[f"stage_{stage.id}"] = out
+            for stage in self.workflow.stages:
+                if self.on_stage is not None:
+                    self.on_stage(f"Stage: {stage.id} ({stage.type})")
+                trace.log("stage_start", stage=stage.id, type=stage.type)
 
-            elif stage.type == "gate":
-                passed, report = self._run_gate(stage, stage_by_id, agents_map, workspace, ctx, trace)
-                result.stage_outputs[stage.id] = report
-                ctx[f"stage_{stage.id}"] = report
-                if not passed:
-                    result.approved = False
+                if stage.type == "single":
+                    out = self._run_single(stage, agents_map, workspace, ctx, trace)
+                    result.stage_outputs[stage.id] = out
+                    ctx[f"stage_{stage.id}"] = out
 
-            elif stage.type == "parallel_review":
-                approved, report = self._run_parallel_review(stage, agents_map, workspace, ctx, trace)
-                result.stage_outputs[stage.id] = report
-                ctx[f"stage_{stage.id}"] = report
-                if not approved:
-                    result.approved = False
+                elif stage.type == "debate":
+                    out = self._run_debate(stage, agents_map, workspace, ctx, trace)
+                    result.stage_outputs[stage.id] = out
+                    ctx[f"stage_{stage.id}"] = out
 
-            # Refresh dynamic workspace snapshots between stages
-            if self.workflow.workspace == "cwd":
-                ctx["git_diff"] = capture_git_changes(workspace)
-            if (workspace / "model.json").exists():
-                ctx["model_schema"] = summarize_model_schema(workspace / "model.json")
+                elif stage.type == "gate":
+                    passed, report = self._run_gate(stage, stage_by_id, agents_map, workspace, ctx, trace)
+                    result.stage_outputs[stage.id] = report
+                    ctx[f"stage_{stage.id}"] = report
+                    if not passed:
+                        result.approved = False
 
-        for art in self.workflow.artifacts:
-            result.artifacts[art] = (workspace / art).exists()
-        trace.log("run_end", approved=result.approved, artifacts=result.artifacts)
-        return result
+                elif stage.type == "parallel_review":
+                    approved, report = self._run_parallel_review(
+                        stage,
+                        agents_map,
+                        workspace,
+                        ctx,
+                        trace,
+                        base_cwd=base_cwd,
+                        memory_block=memory_block,
+                        mcp_manager=mcp_manager,
+                    )
+                    result.stage_outputs[stage.id] = report
+                    ctx[f"stage_{stage.id}"] = report
+                    if not approved:
+                        result.approved = False
+
+                # Refresh dynamic workspace snapshots between stages
+                if self.workflow.workspace == "cwd":
+                    ctx["git_diff"] = capture_git_changes(workspace)
+                if (workspace / "model.json").exists():
+                    ctx["model_schema"] = summarize_model_schema(workspace / "model.json")
+
+            for art in self.workflow.artifacts:
+                result.artifacts[art] = (workspace / art).exists()
+            trace.log("run_end", approved=result.approved, artifacts=result.artifacts)
+            return result
+        finally:
+            if mcp_manager is not None:
+                mcp_manager.close_all()
 
     def _run_single(
         self,
@@ -361,6 +432,10 @@ class WorkflowEngine:
         workspace: Path,
         ctx: dict[str, str],
         trace: TraceLogger,
+        *,
+        base_cwd: Path,
+        memory_block: str = "",
+        mcp_manager: MCPManager | None = None,
     ) -> tuple[bool, str]:
         reviewer_ids = [str(r) for r in (stage.raw.get("agents") or [])]
         fixer_id = stage.raw.get("fixer_agent")
@@ -398,7 +473,13 @@ class WorkflowEngine:
             for rid in reviewer_ids:
                 rcfg = self.workflow.agents[rid]
                 # Fresh read-only reviewer harness per round so it sees updated files cleanly
-                r_harness = self._build_agent(rcfg, workspace)
+                r_harness = self._build_agent(
+                    rcfg,
+                    workspace,
+                    base_cwd=base_cwd,
+                    memory_block=memory_block,
+                    mcp_manager=mcp_manager,
+                )
                 reply = self._send(rcfg, r_harness, review_prompt_tmpl.format_map(_SafeFormat(ctx)), trace)
                 notes.append(f"### {rcfg.role}\n\n{reply}\n")
                 if approve_marker not in reply.splitlines()[-3:]:

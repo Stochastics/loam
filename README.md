@@ -75,13 +75,38 @@ loam init .loam/my_crew.yaml
 loam run .loam/my_crew.yaml "describe your task"
 ```
 
+### Memory, Skills, Logs & MCP Servers
+
+```bash
+# Interactive setup (pick default model + toggle default skills)
+loam setup
+
+# Persistent project memory (.loam/memory.md) — auto-injected into agents
+loam memory add "Always define Net Revenue excluding refunds"
+loam memory show
+
+# Pluggable markdown skills (.loam/skills/*.md)
+loam skills init revenue_rules
+loam skills list
+loam aster q4.csv --skill revenue_rules -y
+
+# Inspect trace.jsonl logs from recent runs
+loam logs
+```
+
+Plug in any **MCP server** (Postgres, SQLite, Snowflake, Slack, GitHub, etc.) right inside your workflow YAML:
+
+```yaml
+mcp_servers:
+  sqlite:
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-sqlite", "data/app.db"]
+```
+
 Every YAML workflow defines:
-- **`agents:`** — role, system prompt (inline or `.md` file path), optional per-agent `model`, `tools` allowlist (`list_files`, `glob_files`, `grep_files`, `read_file`, `write_file`, `edit_file`, `run_command`, `spawn_subagent`), and `max_steps`.
-- **`stages:`** — composable stage primitives:
-  - `single` — single agent turn with optional `required_files` and `post_hook`
-  - `debate` — two-agent back-and-forth until `stop_marker`, saved to `meeting_transcript.md`
-  - `gate` — deterministic check (`shell`, `html_js`, `files_exist`) with `on_fail.loop_to` retries
-  - `parallel_review` — read-only reviewers + optional validator (`html_js`) + `fixer_agent` loop until `APPROVED`
+- **`agents:`** — role, system prompt (inline or `.md` file path), optional per-agent `model`, `tools` allowlist, `skills`, and `mcp_servers`.
+- **`stages:`** — composable stage primitives (`single`, `debate`, `gate`, `parallel_review`).
+- **`memory:` / `skills:` / `mcp_servers:`** — persistent context, domain playbooks, and external connectors.
 
 ---
 

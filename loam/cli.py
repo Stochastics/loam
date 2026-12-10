@@ -20,6 +20,8 @@ from loam.config import (
 )
 from loam.engine import WorkflowEngine
 from loam.harness import Harness
+from loam.memory import append_memory, clear_memory, load_memory, project_memory_path
+from loam.skills import create_starter_skill, discover_skills, load_skills_block
 from loam.tools import create_default_tools, create_spawn_subagent_tool, preview_tool_diff
 from loam.ui import (
     ANSI_BOLD,
@@ -122,11 +124,172 @@ def _cmd_init(target: Path) -> int:
     return 0
 
 
+def _summarize_trace_file(trace_path: Path) -> dict[str, Any]:
+    events: list[dict[str, Any]] = []
+    for line in trace_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            events.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    if not events:
+        return {"path": trace_path, "workflow": "?", "approved": None, "stages": 0, "tools": 0, "gates": 0, "events": []}
+    start = next((e for e in events if e.get("event") == "run_start"), {})
+    end = next((e for e in reversed(events) if e.get("event") == "run_end"), {})
+    return {
+        "path": trace_path,
+        "workflow": start.get("workflow", trace_path.parent.name),
+        "task": start.get("task", ""),
+        "ts": str(start.get("ts", ""))[:19].replace("T", " "),
+        "approved": end.get("approved"),
+        "stages": sum(1 for e in events if e.get("event") == "stage_start"),
+        "tools": sum(1 for e in events if e.get("event") == "tool_call"),
+        "gates": sum(1 for e in events if e.get("event") == "gate"),
+        "events": events,
+    }
+
+
+def _cmd_logs(rest: list[str]) -> int:
+    cwd = Path.cwd().resolve()
+    if rest:
+        target = Path(rest[0]).expanduser()
+        if target.is_dir():
+            target = target / "trace.jsonl"
+        if not target.is_file():
+            print(f"Error: trace file not found: {target}", file=sys.stderr)
+            return 1
+        info = _summarize_trace_file(target)
+        print(f"Trace: {target}")
+        print(f"Workflow: {info['workflow']} | Stages: {info['stages']} | Tool calls: {info['tools']} | Approved: {info['approved']}\n")
+        for ev in info["events"]:
+            ts = str(ev.get("ts", ""))[11:19]
+            kind = ev.get("event", "")
+            detail = {k: v for k, v in ev.items() if k not in {"ts", "event"}}
+            compact = json.dumps(detail, ensure_ascii=False)
+            if len(compact) > 100:
+                compact = compact[:97] + "..."
+            print(f"  {ts}  {kind:16s} {compact}")
+        return 0
+
+    candidates: list[Path] = []
+    local_trace = cwd / ".loam" / "trace.jsonl"
+    if local_trace.is_file():
+        candidates.append(local_trace)
+    runs_dir = cwd / "runs"
+    if runs_dir.is_dir():
+        candidates.extend(sorted(runs_dir.glob("*/trace.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True))
+    if not candidates:
+        print("No trace.jsonl logs found yet (run any Loam workflow first).")
+        return 0
+
+    print("Recent Loam Runs (pass a path to `loam logs <path>` for full timeline):\n")
+    for p in candidates[:15]:
+        info = _summarize_trace_file(p)
+        status = "OK" if info["approved"] is True else ("WARN" if info["approved"] is False else "INCOMPLETE")
+        rel = p.relative_to(cwd).as_posix() if p.is_relative_to(cwd) else str(p)
+        print(f"  [{status:10s}] {info['workflow']:12s} stages={info['stages']} tools={info['tools']:2d}  {info['ts']}  {rel}")
+    return 0
+
+
+def _cmd_memory(rest: list[str]) -> int:
+    cwd = Path.cwd().resolve()
+    action = rest[0].lower() if rest else "show"
+    if action == "show":
+        mem = load_memory(cwd)
+        print(mem if mem else f"(no memory saved yet — add one with `loam memory add \"prefer pytest\"`)")
+        return 0
+    if action == "add":
+        note = " ".join(rest[1:]).strip()
+        if not note:
+            print('Usage: loam memory add "your note here"', file=sys.stderr)
+            return 2
+        path = append_memory(note, cwd=cwd)
+        print(f"Saved memory note to {path}")
+        return 0
+    if action == "clear":
+        removed = clear_memory(cwd=cwd)
+        print("Cleared project memory." if removed else "No project memory file found.")
+        return 0
+    print("Usage: loam memory [show | add <note> | clear]", file=sys.stderr)
+    return 2
+
+
+def _cmd_skills(rest: list[str]) -> int:
+    cwd = Path.cwd().resolve()
+    action = rest[0].lower() if rest else "list"
+    if action == "init":
+        name = rest[1] if len(rest) > 1 else "domain_rules"
+        path = create_starter_skill(name, cwd=cwd)
+        print(f"Created starter skill: {path}")
+        print(f"Enable it via `loam setup` or pass `--skill {path.stem}` on any run.")
+        return 0
+    if action == "list":
+        skills = discover_skills(cwd)
+        enabled = set(load_user_config().get("skills") or ())
+        if not skills:
+            print("No skills found in .loam/skills/ or ~/.config/loam/skills/.")
+            print("Create one with: loam skills init my_skill")
+            return 0
+        print("Available Loam Skills:")
+        for sk in skills:
+            mark = "*" if sk.name in enabled else " "
+            print(f"  [{mark}] {sk.name:18s} ({sk.scope:7s}) {sk.summary}")
+        print("\n(* = enabled by default via `loam setup`)")
+        return 0
+    print("Usage: loam skills [list | init <name>]", file=sys.stderr)
+    return 2
+
+
+def _cmd_setup() -> int:
+    cwd = Path.cwd().resolve()
+    cfg = load_user_config()
+    print("Loam Interactive Setup\n")
+    presets = [
+        "openrouter/openai/gpt-5-mini",
+        "openrouter/mistralai/mistral-large-4-0",
+        "openrouter/deepseek/deepseek-v3.2",
+        "ollama/qwen2.5-coder:32b",
+    ]
+    current_model = cfg.get("default_model") or presets[0]
+    print(f"1) Default Model (current: {current_model})")
+    for i, m in enumerate(presets, start=1):
+        print(f"   {i}. {m}")
+    choice = input("Pick 1-4, type a custom LiteLLM model, or press Enter to keep current: ").strip()
+    if choice.isdigit() and 1 <= int(choice) <= len(presets):
+        cfg["default_model"] = presets[int(choice) - 1]
+    elif choice:
+        cfg["default_model"] = choice
+    else:
+        cfg["default_model"] = current_model
+
+    skills = discover_skills(cwd)
+    if skills:
+        cur_skills = list(cfg.get("skills") or [])
+        print("\n2) Available Skills (comma-separated names to enable by default, or Enter to keep):")
+        for sk in skills:
+            mark = "on" if sk.name in cur_skills else "off"
+            print(f"   - {sk.name} [{mark}]: {sk.summary}")
+        raw_sk = input("Skills (e.g. 'revenue_rules, python_style', or 'none'): ").strip()
+        if raw_sk.lower() == "none":
+            cfg["skills"] = []
+        elif raw_sk:
+            cfg["skills"] = [s.strip() for s in raw_sk.split(",") if s.strip()]
+    else:
+        print("\n2) Skills: none found yet (create one anytime with `loam skills init <name>`).")
+
+    save_user_config(cfg)
+    print(f"\nSaved config: default_model={cfg['default_model']}, skills={cfg.get('skills', [])}")
+    return 0
+
+
 def _run_interactive_repl(
     workflow: WorkflowConfig,
     *,
     model: str,
     model_overrides: dict[str, str],
+    extra_skills: tuple[str, ...],
     test_cmd: str,
     stream: bool,
     auto_approve: bool,
@@ -136,11 +299,23 @@ def _run_interactive_repl(
     acfg = workflow.agents[agent_id]
     active_model = model_overrides.get(agent_id) or acfg.model or model
 
+    def _compose_repl_prompt() -> str:
+        parts = [acfg.prompt]
+        user_skills = tuple(load_user_config().get("skills") or ())
+        sk_block = load_skills_block(list(dict.fromkeys([*user_skills, *workflow.skills, *extra_skills, *acfg.skills])), cwd=cwd)
+        if sk_block:
+            parts.append(sk_block)
+        if workflow.memory_enabled:
+            mem = load_memory(cwd, extra_files=workflow.memory_files)
+            if mem:
+                parts.append(mem)
+        return "\n\n".join(parts)
+
     def _build_repl_harness(m: str) -> Harness:
         tools = create_default_tools(cwd, strict_workspace=workflow.strict_workspace).subset(acfg.tools)
         if "spawn_subagent" in acfg.tools:
             tools.register(create_spawn_subagent_tool(cwd, model=m, strict_workspace=workflow.strict_workspace))
-        return Harness(model=m, system_prompt=acfg.prompt, tools=tools, max_steps=acfg.max_steps)
+        return Harness(model=m, system_prompt=_compose_repl_prompt(), tools=tools, max_steps=acfg.max_steps)
 
     harness = _build_repl_harness(active_model)
     approve_all = auto_approve
@@ -187,14 +362,24 @@ def _run_interactive_repl(
         if line == "/help":
             print(
                 "Commands:\n"
-                "  /crew <task>    Run full multi-stage workflow (code -> tests -> review/security)\n"
-                "  /review         Run Nightshade read-only security + code audit on current git diff\n"
-                "  /test <cmd>     Set deterministic test command for /crew\n"
-                "  /model <name>   Switch active model (and save as default)\n"
-                "  /tools          List active tools\n"
-                "  /clear          Reset conversation history\n"
-                "  /exit           Quit"
+                "  /crew <task>      Run full multi-stage workflow (code -> tests -> review/security)\n"
+                "  /review           Run Nightshade read-only security + code audit on current git diff\n"
+                "  /remember <note>  Save a persistent note into .loam/memory.md\n"
+                "  /test <cmd>       Set deterministic test command for /crew\n"
+                "  /model <name>     Switch active model (and save as default)\n"
+                "  /tools            List active tools\n"
+                "  /clear            Reset conversation history\n"
+                "  /exit             Quit"
             )
+            continue
+        if line.startswith("/remember "):
+            note = line[10:].strip()
+            if note:
+                p = append_memory(note, cwd=cwd)
+                harness.system_prompt = _compose_repl_prompt()
+                if harness.messages and harness.messages[0].get("role") == "system":
+                    harness.messages[0]["content"] = harness.system_prompt
+                print(f"Remembered in {p}")
             continue
         if line == "/clear":
             harness.reset()
@@ -223,6 +408,7 @@ def _run_interactive_repl(
                 task="Audit current git diff",
                 model=active_model,
                 model_overrides=model_overrides,
+                extra_skills=extra_skills,
                 input_path=None,
                 test_cmd="",
                 out_dir=cwd / "runs",
@@ -237,6 +423,7 @@ def _run_interactive_repl(
                 task=crew_task,
                 model=active_model,
                 model_overrides=model_overrides,
+                extra_skills=extra_skills,
                 input_path=None,
                 test_cmd=current_test_cmd,
                 out_dir=cwd / "runs",
@@ -278,6 +465,7 @@ def _execute_workflow(
     task: str,
     model: str,
     model_overrides: dict[str, str],
+    extra_skills: tuple[str, ...] = (),
     input_path: Path | None,
     test_cmd: str,
     out_dir: Path,
@@ -343,6 +531,7 @@ def _execute_workflow(
         workflow,
         default_model=model,
         model_overrides=model_overrides,
+        extra_skills=extra_skills,
         stream=stream,
         auto_approve=auto_approve,
         on_stage=on_stage,
@@ -390,8 +579,12 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
         prog=prog,
         description="Loam — config-driven, model-agnostic multi-agent harness.",
     )
-    p.add_argument("target", nargs="?", help="Preset name, YAML workflow path, or subcommand (list | init | run).")
-    p.add_argument("rest", nargs="*", help="Task prompt or input file path.")
+    p.add_argument(
+        "target",
+        nargs="?",
+        help="Preset name, YAML path, or command (list | init | setup | logs | memory | skills | run).",
+    )
+    p.add_argument("rest", nargs="*", help="Task prompt, input file path, or subcommand args.")
     p.add_argument("-i", "--input", type=Path, help="Input file (e.g. CSV for aster/foxglove, doc for sage/reed).")
     p.add_argument("-m", "--model", help="Default LiteLLM model (or set $LOAM_MODEL / $LITELLM_MODEL).")
     p.add_argument(
@@ -399,6 +592,12 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Per-agent model override in agent_id=model format (repeatable).",
+    )
+    p.add_argument(
+        "--skill",
+        action="append",
+        default=[],
+        help="Skill name or markdown file to inject into this run (repeatable).",
     )
     p.add_argument("--test-cmd", default="", help="Shell command for deterministic test gates (e.g. 'pytest').")
     p.add_argument("--out-dir", type=Path, default=Path("runs"), help="Output folder for run_dir workflows.")
@@ -418,6 +617,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.target == "init":
         out = Path(args.rest[0]) if args.rest else Path(".loam/custom.yaml")
         return _cmd_init(out)
+
+    if args.target == "logs":
+        return _cmd_logs(args.rest)
+
+    if args.target == "memory":
+        return _cmd_memory(args.rest)
+
+    if args.target == "skills":
+        return _cmd_skills(args.rest)
+
+    if args.target == "setup":
+        return _cmd_setup()
 
     workflow_arg = args.target
     rest = list(args.rest)
@@ -454,11 +665,14 @@ def main(argv: list[str] | None = None) -> int:
             task_parts.append(token)
     task = " ".join(task_parts).strip()
 
+    extra_skills = tuple(args.skill or ())
+
     if workflow.interactive_agent and not task and input_path is None:
         return _run_interactive_repl(
             workflow,
             model=model,
             model_overrides=model_overrides,
+            extra_skills=extra_skills,
             test_cmd=args.test_cmd,
             stream=not args.no_stream,
             auto_approve=args.yes,
@@ -469,6 +683,7 @@ def main(argv: list[str] | None = None) -> int:
         task=task,
         model=model,
         model_overrides=model_overrides,
+        extra_skills=extra_skills,
         input_path=input_path,
         test_cmd=args.test_cmd,
         out_dir=args.out_dir,

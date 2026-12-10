@@ -1,0 +1,152 @@
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from loam.cli import _summarize_trace_file
+from loam.config import load_workflow
+from loam.engine import WorkflowEngine
+from loam.mcp import MCPManager, MCPServerConfig
+from loam.memory import append_memory, clear_memory, load_memory
+from loam.skills import create_starter_skill, discover_skills, load_skills_block
+
+MOCK_MCP_SERVER_CODE = """\
+import json, sys
+
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    msg = json.loads(line)
+    req_id = msg.get("id")
+    method = msg.get("method")
+    if method == "initialize":
+        resp = {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}}}
+    elif method == "tools/list":
+        resp = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "tools": [
+                    {
+                        "name": "query_revenue",
+                        "description": "Return mock SQL revenue row.",
+                        "inputSchema": {"type": "object", "properties": {"quarter": {"type": "string"}}, "required": ["quarter"]},
+                    }
+                ]
+            },
+        }
+    elif method == "tools/call":
+        args = (msg.get("params") or {}).get("arguments") or {}
+        q = args.get("quarter", "Q4")
+        resp = {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {"content": [{"type": "text", "text": f"{q}: $142,000 net revenue"}]},
+        }
+    else:
+        continue
+    sys.stdout.write(json.dumps(resp) + "\\n")
+    sys.stdout.flush()
+"""
+
+
+def _sync_resp(content: str, tool_calls: list | None = None):
+    msg = SimpleNamespace(content=content, tool_calls=tool_calls or [])
+    return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+
+def _tc(tc_id: str, name: str, args: dict):
+    return SimpleNamespace(
+        id=tc_id,
+        type="function",
+        function=SimpleNamespace(name=name, arguments=json.dumps(args)),
+    )
+
+
+class TestExtensions(unittest.TestCase):
+    def test_memory_append_load_and_clear(self) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            append_memory("Always define Net Revenue excluding refunds.", cwd=cwd)
+            block = load_memory(cwd, include_global=False)
+            self.assertIn("Always define Net Revenue excluding refunds.", block)
+            self.assertTrue(clear_memory(cwd=cwd))
+            self.assertEqual(load_memory(cwd, include_global=False), "")
+
+    def test_skills_create_discover_and_load(self) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            p = create_starter_skill("revenue_rules", cwd=cwd)
+            p.write_text("# Revenue Rules\nExclude refunded invoices from ARR.", encoding="utf-8")
+            skills = discover_skills(cwd)
+            names = [s.name for s in skills]
+            self.assertIn("revenue_rules", names)
+            block = load_skills_block(["revenue_rules"], cwd=cwd)
+            self.assertIn("Exclude refunded invoices from ARR.", block)
+
+    def test_stdio_mcp_client_discovers_and_executes_tool(self) -> None:
+        with TemporaryDirectory() as tmp:
+            srv = Path(tmp, "mock_mcp.py")
+            srv.write_text(MOCK_MCP_SERVER_CODE, encoding="utf-8")
+            cfg = MCPServerConfig(name="sql", command=sys.executable, args=(str(srv),))
+            mgr = MCPManager((cfg,), cwd=Path(tmp))
+            try:
+                tools = mgr.start_all()
+                self.assertEqual(len(tools), 1)
+                self.assertEqual(tools[0].name, "mcp_sql_query_revenue")
+                out = tools[0].handler(quarter="Q4")
+                self.assertIn("$142,000 net revenue", out)
+            finally:
+                mgr.close_all()
+
+    @patch("loam.harness.litellm.completion")
+    def test_engine_injects_memory_skills_and_mcp_tools(self, mock_completion) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            srv = cwd / "mock_mcp.py"
+            srv.write_text(MOCK_MCP_SERVER_CODE, encoding="utf-8")
+            append_memory("Prefer DuckDB for local analytics.", cwd=cwd)
+            sk = create_starter_skill("sql_style", cwd=cwd)
+            sk.write_text("# SQL Style\nAlways use explicit column lists.", encoding="utf-8")
+
+            wf_path = cwd / "sql_crew.yaml"
+            wf_path.write_text(
+                f"name: sql_crew\nworkspace: cwd\nskills: [sql_style]\n"
+                f"mcp_servers:\n  sql:\n    command: {sys.executable}\n    args: ['{srv}']\n"
+                f"agents:\n  analyst:\n    tools: [read_file]\n    prompt: Answer revenue questions.\n"
+                f"stages:\n  - id: answer\n    type: single\n    agent: analyst\n    prompt: '{{task}}'\n",
+                encoding="utf-8",
+            )
+            wf = load_workflow(wf_path)
+
+            captured_sys_prompts: list[str] = []
+
+            def fake_completion(**kwargs):
+                msgs = kwargs["messages"]
+                if not captured_sys_prompts:
+                    captured_sys_prompts.append(msgs[0]["content"])
+                    return _sync_resp("", [_tc("m1", "mcp_sql_query_revenue", {"quarter": "Q4"})])
+                return _sync_resp("Q4 net revenue was $142,000.")
+
+            mock_completion.side_effect = fake_completion
+            res = WorkflowEngine(wf, default_model="openai/gpt-4o", stream=False, auto_approve=True).run(
+                task="What was Q4 revenue?",
+                cwd=cwd,
+            )
+            self.assertTrue(res.approved)
+            self.assertIn("Prefer DuckDB for local analytics.", captured_sys_prompts[0])
+            self.assertIn("Always use explicit column lists.", captured_sys_prompts[0])
+            self.assertIn("$142,000", res.stage_outputs["answer"])
+
+            trace_info = _summarize_trace_file(cwd / ".loam" / "trace.jsonl")
+            self.assertEqual(trace_info["workflow"], "sql_crew")
+            self.assertEqual(trace_info["tools"], 1)
+            self.assertTrue(trace_info["approved"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from loam.mcp import MCPServerConfig
 from loam.tools import ALL_TOOL_NAMES
 
 PRESETS_DIR = Path(__file__).resolve().parent / "presets"
@@ -22,6 +23,8 @@ class AgentConfig:
     model: str | None = None
     tools: tuple[str, ...] = ("list_files", "glob_files", "grep_files", "read_file")
     max_steps: int = 12
+    skills: tuple[str, ...] = ()
+    mcp_servers: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,10 @@ class WorkflowConfig:
     agents: dict[str, AgentConfig]
     stages: tuple[StageConfig, ...]
     artifacts: tuple[str, ...] = ()
+    memory_enabled: bool = True
+    memory_files: tuple[str, ...] = ()
+    skills: tuple[str, ...] = ()
+    mcp_servers: tuple[MCPServerConfig, ...] = ()
     source_path: Path | None = None
 
 
@@ -116,6 +123,25 @@ def _load_prompt_text(raw_prompt: str, base_dir: Path | None) -> str:
     return text
 
 
+def _parse_mcp_servers(raw: Any) -> tuple[MCPServerConfig, ...]:
+    if not raw or not isinstance(raw, dict):
+        return ()
+    out: list[MCPServerConfig] = []
+    for name, cfg in raw.items():
+        if not isinstance(cfg, dict) or not cfg.get("command"):
+            continue
+        out.append(
+            MCPServerConfig(
+                name=str(name).strip(),
+                command=str(cfg["command"]).strip(),
+                args=tuple(str(a) for a in (cfg.get("args") or ())),
+                env={str(k): str(v) for k, v in (cfg.get("env") or {}).items()},
+                requires_confirmation=bool(cfg.get("requires_confirmation", False)),
+            )
+        )
+    return tuple(out)
+
+
 def load_workflow(path: Path) -> WorkflowConfig:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
@@ -153,6 +179,8 @@ def load_workflow(path: Path) -> WorkflowConfig:
             model=cfg.get("model"),
             tools=tools_list,
             max_steps=int(cfg.get("max_steps", 12)),
+            skills=tuple(str(s) for s in (cfg.get("skills") or ())),
+            mcp_servers=tuple(str(m) for m in (cfg.get("mcp_servers") or ())),
         )
 
     raw_stages = data.get("stages") or []
@@ -174,6 +202,17 @@ def load_workflow(path: Path) -> WorkflowConfig:
 
     artifacts = tuple(str(a) for a in (data.get("artifacts") or ()))
 
+    raw_mem = data.get("memory", True)
+    if isinstance(raw_mem, dict):
+        memory_enabled = bool(raw_mem.get("enabled", True))
+        memory_files = tuple(str(f) for f in (raw_mem.get("files") or ()))
+    else:
+        memory_enabled = bool(raw_mem)
+        memory_files = ()
+
+    skills = tuple(str(s) for s in (data.get("skills") or ()))
+    mcp_servers = _parse_mcp_servers(data.get("mcp_servers"))
+
     return WorkflowConfig(
         name=name,
         description=description,
@@ -186,5 +225,9 @@ def load_workflow(path: Path) -> WorkflowConfig:
         agents=agents,
         stages=tuple(stages),
         artifacts=artifacts,
+        memory_enabled=memory_enabled,
+        memory_files=memory_files,
+        skills=skills,
+        mcp_servers=mcp_servers,
         source_path=path.resolve(),
     )
