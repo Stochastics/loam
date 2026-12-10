@@ -62,8 +62,8 @@ This document is an honest engineering audit of **what Loam has today**, **where
 ### Phase 2 — Signature Innovations (What Makes Loam Truly Unique)
 6. [ ] **Proof-Carrying Outputs / Verification Receipts (`receipt.json` + badge in `index.html` / PR summary)**
    * *Why:* Stamps every output with input hash, reproducible script hash, `pytest`/`node --check` pass status, cross-model reviewer sign-off, and exact cost. *"Don't trust AI output—verify the receipt."*
-7. [ ] **Git-Native, Diffable Memory (TTL, provenance tags, `loam memory compact`, Top-K retrieval, and post-run proposed lessons)**
-   * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able.
+7. [ ] **Git-Native, Diffable Memory + Memory Entropy `H(M)` (`loam memory status` / `compact`, TTL, provenance tags, Top-K retrieval, and post-run proposed lessons)**
+   * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able. **Memory Entropy `H(M)`** (`0.0–1.0` from staleness + redundancy + contradiction pressure + budget bloat) gives an objective health score that triggers compaction only when disorder crosses a threshold (e.g. `H(M) > 0.65`).
 8. [ ] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
    * *Why:* Freezes Stage 1–2 and races multiple models on Stage 3 from the exact same spec/data, scoring them on deterministic gates, speed, and cost.
 9. [ ] **Behavioral Eval Suite (`evals/`) + Two-Vendor Adversarial Review Benchmarks**
