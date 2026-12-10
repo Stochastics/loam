@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,37 +9,80 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --putty: #e8e3d5;
-      --putty-light: #f3efe4;
-      --putty-dark: #d5cfc0;
+    :root, [data-theme="light"] {
+      --bg: #e9e4d6;
+      --bg-dot: rgba(22, 22, 20, 0.11);
+      --surface: #f4f0e5;
+      --surface-alt: #e2dccb;
+      --stripe-alt: #d5cebc;
       --ink: #161614;
-      --muted: #58564d;
-      --crt-bg: #0f1711;
+      --muted: #57544a;
+      --border: #161614;
+      --shadow: #161614;
+      --crt-bg: #0e1610;
       --crt-fg: #7df299;
-      --crt-dim: #468a57;
-      --crt-amber: #f2b863;
-      --accent: #c94f2c;
-      --moss: #265936;
+      --crt-dim: #498d59;
+      --crt-amber: #f5bf5b;
+      --crt-cyan: #6bd6e8;
+      --r-red: #d1492f;
+      --r-amber: #df9a2c;
+      --r-green: #2d7a47;
+      --r-blue: #2b679e;
+      --r-plum: #7d4580;
+    }
+
+    [data-theme="dark"] {
+      --bg: #131412;
+      --bg-dot: rgba(235, 226, 204, 0.08);
+      --surface: #1b1d19;
+      --surface-alt: #242721;
+      --stripe-alt: #2d312a;
+      --ink: #ede7d8;
+      --muted: #a29c8d;
+      --border: #c9c0aa;
+      --shadow: #050605;
+      --crt-bg: #090e0a;
+      --crt-fg: #83f59f;
+      --crt-dim: #4c945d;
+      --crt-amber: #f7c566;
+      --crt-cyan: #72def0;
+      --r-red: #e05a3f;
+      --r-amber: #ebb044;
+      --r-green: #45a365;
+      --r-blue: #4a8cc9;
+      --r-plum: #a865ad;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background-color: var(--putty);
-      background-image: radial-gradient(rgba(22, 22, 20, 0.10) 1px, transparent 1px);
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--bg-dot) 1px, transparent 1px);
       background-size: 16px 16px;
       color: var(--ink);
       font-family: 'IBM Plex Mono', ui-monospace, monospace;
       font-size: 13.5px;
       line-height: 1.6;
+      transition: background-color 0.2s ease, color 0.2s ease;
       -webkit-font-smoothing: antialiased;
     }
+
+    /* Iconic 4-band retro hardware racing stripe */
+    .retro-ribbon {
+      height: 6px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1.5px solid var(--border);
+    }
+    .retro-ribbon span:nth-child(1) { background: var(--r-red); }
+    .retro-ribbon span:nth-child(2) { background: var(--r-amber); }
+    .retro-ribbon span:nth-child(3) { background: var(--r-green); }
+    .retro-ribbon span:nth-child(4) { background: var(--r-blue); }
 
     .wrap {
       max-width: 1060px;
       margin: 0 auto;
-      padding: 28px 24px 72px;
+      padding: 26px 24px 72px;
     }
 
     /* Classic OS Menu Bar */
@@ -48,12 +91,12 @@
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 14px;
       padding: 10px 16px;
-      background: var(--putty-light);
-      border: 1.5px solid var(--ink);
-      box-shadow: 3px 3px 0 var(--ink);
-      margin-bottom: 32px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      box-shadow: 3px 3px 0 var(--shadow);
+      margin-bottom: 30px;
     }
     .brand {
       display: inline-flex;
@@ -68,7 +111,7 @@
     .brand svg { width: 22px; height: 22px; }
     .menu-links {
       display: flex;
-      gap: 20px;
+      gap: 18px;
       font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
@@ -80,29 +123,56 @@
     }
     .menu-links a:hover {
       background: var(--ink);
-      color: var(--putty-light);
+      color: var(--surface);
+    }
+    .menu-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
     .status-led {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       font-size: 11px;
       color: var(--muted);
     }
     .led {
       width: 8px;
       height: 8px;
-      background: #2f9e44;
-      border: 1px solid var(--ink);
+      background: var(--r-green);
+      border: 1px solid var(--border);
       display: inline-block;
+    }
+    .theme-btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      background: var(--surface-alt);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+      box-shadow: 2px 2px 0 var(--shadow);
+      cursor: pointer;
+    }
+    .theme-btn:hover {
+      background: var(--r-amber);
+      color: #161614;
+    }
+    .theme-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--shadow);
     }
 
     /* Classic Window Chrome */
     .win {
-      background: var(--putty-light);
-      border: 1.5px solid var(--ink);
-      box-shadow: 4px 4px 0 var(--ink);
-      margin-bottom: 32px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      box-shadow: 4px 4px 0 var(--shadow);
+      margin-bottom: 30px;
+      overflow: hidden;
     }
     .win-bar {
       display: flex;
@@ -110,13 +180,13 @@
       justify-content: space-between;
       gap: 12px;
       padding: 7px 12px;
-      border-bottom: 1.5px solid var(--ink);
+      border-bottom: 1.5px solid var(--border);
       background: repeating-linear-gradient(
         to bottom,
-        var(--putty-light) 0px,
-        var(--putty-light) 2px,
-        var(--putty-dark) 2px,
-        var(--putty-dark) 3px
+        var(--surface) 0px,
+        var(--surface) 2px,
+        var(--stripe-alt) 2px,
+        var(--stripe-alt) 3px
       );
       font-size: 11px;
       font-weight: 600;
@@ -124,16 +194,26 @@
       text-transform: uppercase;
     }
     .win-title {
-      background: var(--putty-light);
+      background: var(--surface);
       padding: 0 10px;
-      border: 1px solid var(--ink);
+      border: 1px solid var(--border);
     }
-    .win-box {
-      width: 12px;
-      height: 12px;
-      background: var(--putty-light);
-      border: 1.5px solid var(--ink);
+    .win-dots {
+      display: inline-flex;
+      gap: 5px;
+      background: var(--surface);
+      padding: 2px 5px;
+      border: 1px solid var(--border);
     }
+    .win-dots i {
+      width: 8px;
+      height: 8px;
+      display: inline-block;
+      border: 1px solid var(--border);
+    }
+    .win-dots i:nth-child(1) { background: var(--r-red); }
+    .win-dots i:nth-child(2) { background: var(--r-amber); }
+    .win-dots i:nth-child(3) { background: var(--r-green); }
     .win-body { padding: 28px; }
 
     /* Hero */
@@ -154,16 +234,17 @@
     }
     .tag {
       font-size: 11px;
+      font-weight: 600;
       padding: 3px 8px;
-      border: 1px solid var(--ink);
-      background: var(--putty);
+      border: 1px solid var(--border);
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
-    .tag.accent {
-      background: var(--accent);
-      color: var(--putty-light);
-    }
+    .tag.t-red { background: var(--r-red); color: #f8f5ec; }
+    .tag.t-amber { background: var(--r-amber); color: #161614; }
+    .tag.t-green { background: var(--r-green); color: #f8f5ec; }
+    .tag.t-blue { background: var(--r-blue); color: #f8f5ec; }
+
     h1 {
       font-family: 'Space Grotesk', sans-serif;
       font-weight: 700;
@@ -180,8 +261,8 @@
     .install-strip {
       display: flex;
       align-items: stretch;
-      border: 1.5px solid var(--ink);
-      background: var(--putty);
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
     }
     .install-strip code {
       flex: 1;
@@ -197,26 +278,26 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       padding: 10px 14px;
-      background: var(--ink);
-      color: var(--putty-light);
+      background: var(--r-green);
+      color: #f8f5ec;
       border: 0;
-      border-left: 1.5px solid var(--ink);
+      border-left: 1.5px solid var(--border);
       cursor: pointer;
     }
-    .btn:hover { background: var(--moss); }
+    .btn:hover { background: var(--r-red); }
 
     /* CRT Terminal Window */
     .crt {
       position: relative;
       background: var(--crt-bg);
       color: var(--crt-fg);
-      border: 1.5px solid var(--ink);
+      border: 1.5px solid var(--border);
       padding: 18px 20px;
       font-size: 12px;
-      line-height: 1.5;
+      line-height: 1.52;
       overflow-x: auto;
       white-space: pre;
-      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.75);
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.8);
     }
     .crt::after {
       content: "";
@@ -225,14 +306,15 @@
       pointer-events: none;
       background: repeating-linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.14) 0px,
-        rgba(0, 0, 0, 0.14) 1px,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
         transparent 1px,
         transparent 3px
       );
     }
     .crt-dim { color: var(--crt-dim); }
     .crt-amber { color: var(--crt-amber); }
+    .crt-cyan { color: var(--crt-cyan); }
     .cursor {
       display: inline-block;
       width: 7px;
@@ -253,15 +335,20 @@
       .spec-grid { grid-template-columns: 1fr; }
     }
     .spec-box {
-      border: 1.5px solid var(--ink);
-      background: var(--putty);
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
       padding: 18px;
+      border-top-width: 5px;
     }
+    .spec-box.c1 { border-top-color: var(--r-red); }
+    .spec-box.c2 { border-top-color: var(--r-amber); }
+    .spec-box.c3 { border-top-color: var(--r-blue); }
     .spec-idx {
       font-size: 11px;
       font-weight: 600;
-      color: var(--accent);
+      color: var(--muted);
       margin-bottom: 8px;
+      letter-spacing: 0.06em;
     }
     .spec-box h3 {
       font-family: 'Space Grotesk', sans-serif;
@@ -281,36 +368,53 @@
       margin-bottom: 20px;
     }
     .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       font-family: 'IBM Plex Mono', monospace;
       font-size: 12px;
       font-weight: 500;
-      padding: 8px 13px;
-      background: var(--putty);
+      padding: 8px 12px;
+      background: var(--surface-alt);
       color: var(--ink);
-      border: 1.5px solid var(--ink);
-      box-shadow: 2px 2px 0 var(--ink);
+      border: 1.5px solid var(--border);
+      box-shadow: 2px 2px 0 var(--shadow);
       cursor: pointer;
       transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .tab-btn:hover { background: var(--putty-dark); }
+    .tab-dot {
+      width: 8px;
+      height: 8px;
+      border: 1px solid var(--border);
+      display: inline-block;
+    }
+    .tab-btn:hover { background: var(--stripe-alt); }
     .tab-btn.active {
       background: var(--ink);
-      color: var(--crt-fg);
+      color: var(--surface);
       transform: translate(2px, 2px);
-      box-shadow: 0 0 0 var(--ink);
+      box-shadow: 0 0 0 var(--shadow);
     }
     .preset-meta {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 12px 14px;
-      border: 1.5px solid var(--ink);
-      background: var(--putty);
+      border: 1.5px solid var(--border);
+      background: var(--surface-alt);
       margin-bottom: 14px;
       font-size: 12px;
     }
-    .preset-cmd { color: var(--moss); font-weight: 600; }
+    .preset-cmd { color: var(--r-green); font-weight: 600; }
+    .cat-badge {
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      color: #f8f5ec;
+    }
     .preset-desc {
       margin-bottom: 14px;
       color: var(--muted);
@@ -319,20 +423,20 @@
     .pipeline-bar {
       font-size: 11.5px;
       padding: 8px 12px;
-      background: var(--putty-dark);
-      border: 1px solid var(--ink);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--r-amber);
       margin-bottom: 14px;
     }
 
-    /* Footer */
     footer {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 12px;
       padding: 14px 16px;
-      border: 1.5px solid var(--ink);
-      background: var(--putty-light);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
       font-size: 11.5px;
       color: var(--muted);
       text-transform: uppercase;
@@ -341,14 +445,18 @@
   </style>
 </head>
 <body>
+  <div class="retro-ribbon" aria-hidden="true">
+    <span></span><span></span><span></span><span></span>
+  </div>
+
   <div class="wrap">
     <nav class="menubar">
       <a class="brand" href="#">
         <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="6" y="6" width="52" height="52" stroke="#161614" stroke-width="3"/>
-          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="#161614" stroke-width="3"/>
-          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#265936" stroke-width="2.8"/>
-          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#58564d" stroke-width="2.2"/>
+          <rect x="6" y="6" width="52" height="52" stroke="currentColor" stroke-width="3"/>
+          <path d="M6 42 C 20 34, 30 22, 42 22 C 50 22, 54 27, 58 31" stroke="currentColor" stroke-width="3"/>
+          <path d="M6 50 C 22 42, 31 31, 43 31 C 51 31, 55 36, 58 40" stroke="#2d7a47" stroke-width="2.8"/>
+          <path d="M16 58 C 28 50, 35 41, 44 41 C 51 41, 55 45, 58 49" stroke="#df9a2c" stroke-width="2.4"/>
         </svg>
         LOAM // v0.1
       </a>
@@ -357,28 +465,32 @@
         <a href="#presets">Presets</a>
         <a href="#models">Models</a>
       </div>
-      <div class="status-led"><span class="led"></span>LOCAL-FIRST · READY</div>
+      <div class="menu-right">
+        <span class="status-led"><span class="led"></span>READY</span>
+        <button class="theme-btn" id="themeBtn" type="button">DARK MODE</button>
+      </div>
     </nav>
 
     <div class="win">
       <div class="win-bar">
-        <span class="win-box"></span>
+        <span class="win-dots"><i></i><i></i><i></i></span>
         <span class="win-title">LOAM_WORKSTATION.SYS — MULTI-AGENT HARNESS</span>
-        <span class="win-box"></span>
+        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">TTY0</span>
       </div>
       <div class="win-body">
         <div class="hero-grid">
           <div>
             <div class="tag-row">
-              <span class="tag accent">YAML-DRIVEN</span>
-              <span class="tag">LITELLM</span>
-              <span class="tag">~600 LOC</span>
+              <span class="tag t-red">YAML-DRIVEN</span>
+              <span class="tag t-amber">OPEN WEIGHTS</span>
+              <span class="tag t-green">HARD GATES</span>
+              <span class="tag t-blue">~600 LOC</span>
             </div>
             <h1>Grow custom AI crews from plain YAML.</h1>
             <p class="hero-copy">
               A minimal, inspectable agentic harness with hard deterministic gates,
               cross-model adversarial review, and 8 built-in plant presets — led by
-              <strong>moss</strong>, your open-weight coding CLI.
+              <strong>moss</strong>, your model-agnostic coding CLI.
             </p>
             <div class="install-strip">
               <code id="installCmd">pip install -e . &amp;&amp; moss</code>
@@ -386,18 +498,18 @@
             </div>
           </div>
 
-          <div class="crt"><span class="crt-dim">LOAM OS 0.1  //  TTY0  //  STRICT SANDBOX ON</span>
-<span class="crt-dim">──────────────────────────────────────────────</span>
-          ·        ✦              ·
+          <div class="crt"><span class="crt-dim">LOAM OS 0.1  //  STRICT SANDBOX ON  //  LITELLM</span>
+<span class="crt-dim">────────────────────────────────────────────────</span>
+          <span class="crt-cyan">·        ✦              ·</span>
               /\               /\
         /\   /  \    /\       /  \   /\
    /\  /  \_/    \__/  \  /\_/    \_/  \
   /  \/  ♣   ✿   ♣    ✿ \/   ♣    ✿   ♣ \
- ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+ <span class="crt-amber">▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</span>
 
 <span class="crt-amber">MOSS&gt;</span> /crew add rate limiting with unit tests
 <span class="crt-dim">[coder | ollama/qwen2.5-coder:32b]</span> edited 2 files
-[gate: pytest] PASS (14 passed in 0.39s)
+<span class="crt-cyan">[gate: pytest]</span> PASS (14 passed in 0.39s)
 [reviewer | mistral-large] APPROVED
 [security | deepseek-v3.2] APPROVED
 <span class="crt-amber">MOSS&gt;</span> <span class="cursor"></span></div>
@@ -407,23 +519,23 @@
 
     <div class="win" id="specs">
       <div class="win-bar">
-        <span class="win-box"></span>
+        <span class="win-dots"><i></i><i></i><i></i></span>
         <span class="win-title">ARCHITECTURE // HARD VERIFICATION</span>
-        <span class="win-box"></span>
+        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MOD 01–03</span>
       </div>
       <div class="win-body">
         <div class="spec-grid">
-          <div class="spec-box">
+          <div class="spec-box c1">
             <div class="spec-idx">MODULE 01</div>
             <h3>Deterministic Gates</h3>
-            <p>Wire <code>pytest</code>, <code>node --check</code> (with exact HTML line snippets), or JSON validators directly into any stage. Failures automatically route back to the builder.</p>
+            <p>Wire <code>pytest</code>, <code>node --check</code> (with exact HTML line snippets), or JSON validators directly into any stage. Failures automatically loop back to the builder.</p>
           </div>
-          <div class="spec-box">
+          <div class="spec-box c2">
             <div class="spec-idx">MODULE 02</div>
             <h3>4 Stage Primitives</h3>
             <p>Compose any workflow from <code>single</code>, <code>debate</code>, <code>gate</code>, and <code>parallel_review</code> in a 30-line YAML file — zero boilerplate Python.</p>
           </div>
-          <div class="spec-box">
+          <div class="spec-box c3">
             <div class="spec-idx">MODULE 03</div>
             <h3>Sandboxed &amp; Traceable</h3>
             <p>Strict workspace path boundaries, colored unified diffs, read-only <code>spawn_subagent</code> helpers, and full <code>trace.jsonl</code> logs on every run.</p>
@@ -434,15 +546,15 @@
 
     <div class="win" id="presets">
       <div class="win-bar">
-        <span class="win-box"></span>
+        <span class="win-dots"><i></i><i></i><i></i></span>
         <span class="win-title">CARTRIDGE BAY // 8 BUILT-IN PLANT PRESETS</span>
-        <span class="win-box"></span>
+        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">YAML</span>
       </div>
       <div class="win-body">
         <div class="preset-tabs" id="presetTabs"></div>
         <div class="preset-meta">
           <span class="preset-cmd" id="detailCmd"></span>
-          <span id="detailCat"></span>
+          <span class="cat-badge" id="detailCat"></span>
         </div>
         <p class="preset-desc" id="detailDesc"></p>
         <div class="pipeline-bar" id="detailStages"></div>
@@ -452,9 +564,9 @@
 
     <div class="win" id="models">
       <div class="win-bar">
-        <span class="win-box"></span>
+        <span class="win-dots"><i></i><i></i><i></i></span>
         <span class="win-title">MODEL ROUTER // OPEN WEIGHTS &amp; MIX-AND-MATCH</span>
-        <span class="win-box"></span>
+        <span style="font-size:10px;background:var(--surface);padding:0 6px;border:1px solid var(--border);">MULTI-LLM</span>
       </div>
       <div class="win-body">
         <p class="hero-copy" style="margin-bottom: 16px;">
@@ -465,9 +577,9 @@
 
 <span class="crt-dim"># Cross-model adversarial coding + review crew</span>
 <span class="crt-amber">$</span> moss "refactor auth middleware" --test-cmd "pytest" \
-    --agent-model coder=ollama/qwen2.5-coder:32b \
-    --agent-model reviewer=openrouter/mistralai/mistral-large-4-0 \
-    --agent-model security=openrouter/deepseek/deepseek-v3.2</div>
+    --agent-model <span class="crt-cyan">coder</span>=ollama/qwen2.5-coder:32b \
+    --agent-model <span class="crt-cyan">reviewer</span>=openrouter/mistralai/mistral-large-4-0 \
+    --agent-model <span class="crt-cyan">security</span>=openrouter/deepseek/deepseek-v3.2</div>
       </div>
     </div>
 
@@ -482,6 +594,7 @@
       {
         name: 'moss',
         category: 'CODING',
+        color: '#2d7a47',
         cmd: '$ moss "add input validation" --test-cmd pytest',
         desc: 'Interactive coding REPL and multi-stage coding crew. Implements changes with diff previews, runs your deterministic test gate, then audits with read-only Reviewer & Security agents.',
         stages: 'PIPELINE: implement (single) -> tests (gate) -> audit (parallel_review)',
@@ -506,6 +619,7 @@ stages:
       {
         name: 'nightshade',
         category: 'SECURITY',
+        color: '#d1492f',
         cmd: '$ loam nightshade',
         desc: 'Read-only Application Security & Architecture Auditor inspecting your current git diff for injection, path traversal, auth bypasses, and logic regressions.',
         stages: 'PIPELINE: audit (parallel_review, read-only)',
@@ -521,6 +635,7 @@ stages:
       {
         name: 'aster',
         category: 'DATA',
+        color: '#2b679e',
         cmd: '$ loam aster data/sales.csv -y',
         desc: 'Drop any CSV and get a standalone offline interactive web app: PM + Data Scientist debate format, crunch real Python numbers into model.json, design index.html, and pass node --check + QA.',
         stages: 'PIPELINE: discovery (debate) -> analyze (single) -> design (single) -> qa_review (html_js)',
@@ -550,6 +665,7 @@ stages:
       {
         name: 'foxglove',
         category: 'PERSONAL-DATA',
+        color: '#7d4580',
         cmd: '$ loam foxglove data/apple_health_daily.csv -y',
         desc: 'Personal Data & Life-Log Studio for Apple Health, Spotify, Netflix, or financial exports. Crafts an interactive multi-year story instead of a dry BI dashboard.',
         stages: 'PIPELINE: story_arc (debate) -> analyze (single) -> build_story (single) -> qa_review (html_js)',
@@ -577,6 +693,7 @@ stages:
       {
         name: 'sage',
         category: 'RESEARCH',
+        color: '#c4831b',
         cmd: '$ loam sage "compare sqlite vs duckdb"',
         desc: 'Deep Research & Fact-Check crew pairing a Lead Researcher with a Skeptic before synthesizing a citation-backed brief.',
         stages: 'PIPELINE: research_debate (debate) -> synthesize (single)',
@@ -596,6 +713,7 @@ stages:
       {
         name: 'gorse',
         category: 'TESTING',
+        color: '#257c7c',
         cmd: '$ loam gorse "cover edge cases in parser.py" --test-cmd pytest',
         desc: 'Scouts untested code paths, writes deterministic tests, loops until your test gate passes, and reviews assertion quality.',
         stages: 'PIPELINE: scout_gaps (single) -> write_tests (single) -> test_gate (shell) -> qa_review',
@@ -617,6 +735,7 @@ stages:
       {
         name: 'bramble',
         category: 'MAINTENANCE',
+        color: '#6b752d',
         cmd: '$ loam bramble "migrate v1 config to v2" --test-cmd pytest',
         desc: 'Maps every impacted call site across a codebase, applies clean incremental edits, verifies tests, and checks for missed references.',
         stages: 'PIPELINE: map (single) -> migrate (single) -> verify (shell) -> review (parallel_review)',
@@ -640,6 +759,7 @@ stages:
       {
         name: 'reed',
         category: 'WRITING',
+        color: '#9e5230',
         cmd: '$ loam reed "write RFC for plugin hooks"',
         desc: 'Editorial & Spec crew pairing an Outliner with a ruthless Editor before drafting and copy-checking the final piece.',
         stages: 'PIPELINE: editorial_meeting (debate) -> draft (single) -> editorial_review (parallel_review)',
@@ -673,7 +793,8 @@ stages:
       const p = PRESETS[i];
       document.querySelectorAll('.tab-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
       cmdEl.textContent = p.cmd;
-      catEl.textContent = '[' + p.category + ']';
+      catEl.textContent = p.category;
+      catEl.style.background = p.color;
       descEl.textContent = p.desc;
       stagesEl.textContent = p.stages;
       yamlEl.textContent = p.yaml;
@@ -682,7 +803,7 @@ stages:
     PRESETS.forEach((p, idx) => {
       const btn = document.createElement('button');
       btn.className = 'tab-btn';
-      btn.textContent = String(idx + 1).padStart(2, '0') + ' ' + p.name.toUpperCase();
+      btn.innerHTML = `<span class="tab-dot" style="background:${p.color}"></span>${String(idx + 1).padStart(2, '0')} ${p.name.toUpperCase()}`;
       btn.addEventListener('click', () => selectPreset(idx));
       tabsEl.appendChild(btn);
     });
@@ -693,6 +814,20 @@ stages:
       const b = document.getElementById('copyBtn');
       b.textContent = 'OK!';
       setTimeout(() => (b.textContent = 'COPY'), 1400);
+    });
+
+    // Dark / Light mode toggle with localStorage persistence
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('themeBtn');
+    function applyTheme(t) {
+      root.setAttribute('data-theme', t);
+      themeBtn.textContent = t === 'dark' ? 'LIGHT MODE' : 'DARK MODE';
+      try { localStorage.setItem('loam-retro-theme', t); } catch (_) {}
+    }
+    const saved = (() => { try { return localStorage.getItem('loam-retro-theme'); } catch (_) { return null; } })();
+    applyTheme(saved === 'dark' ? 'dark' : 'light');
+    themeBtn.addEventListener('click', () => {
+      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
   </script>
 </body>
