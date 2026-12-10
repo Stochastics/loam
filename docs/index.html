@@ -665,7 +665,7 @@
         <span id="wsClock">THU DEC 10 · 09:38</span>
         <div class="jazz-bar">
           <button class="jazz-btn" id="jazzBtn" type="button">♪ 8s JAZZ: OFF</button>
-          <button class="jazz-btn" id="grooveBtn" type="button" title="Switch Jazz Channel">CH1: ALT</button>
+          <button class="jazz-btn playing" id="grooveBtn" type="button" title="Switch Jazz Channel">CH2: LYDIAN</button>
           <span class="chord-readout" id="chordReadout"></span>
         </div>
       </div>
@@ -1350,7 +1350,7 @@ stages:
       selectScenario(initialScen);
     })();
 
-    // Real Studio-Sampled Phaser Rhodes + Jazz Guitar Lead + Upright Bass + Mellotron Strings (MusyngKite SoundFont)
+    // Real Studio-Sampled Phaser Rhodes + Mellotron Tape Flute + Upright Bass + Strings (MusyngKite SoundFont)
     (function initWeatherJazz() {
       const btn = document.getElementById('jazzBtn');
       const grooveBtn = document.getElementById('grooveBtn');
@@ -1369,24 +1369,28 @@ stages:
         { name: 'Abmaj9#11',  bass: 44, notes: [55, 58, 60, 62, 67], mel: [74, 72, 70, 67] }
       ];
 
-      // CH2: Chromatic 1-fret-up Pentatonic ii-V-I (Am -> Bbm -> Bm over Dm11 -> G7alt -> Cmaj9#11, then up M3 to E!)
+      // CH2: 12-bar Ethereal Lydian Fusion with lyrical Mellotron Tape Flute (varying phrases, rests & long holds)
       const GROOVE_LYDIAN = [
-        { name: 'Dm11 (Am pent)',      bass: 38, notes: [53, 57, 60, 64, 67], mel: [69, 72, 74, 76, 79, 76] },
-        { name: 'G7alt (Bbm pent)',    bass: 43, notes: [53, 59, 63, 68, 70], mel: [70, 73, 75, 77, 80, 75] },
-        { name: 'Cmaj9#11 (Bm pent)',  bass: 36, notes: [52, 59, 62, 66, 69], mel: [71, 74, 76, 78, 81, 78] },
-        { name: 'Cmaj13#11 (Bm pent)', bass: 36, notes: [52, 57, 59, 62, 66], mel: [78, 76, 74, 71, 74, 76] },
-        { name: 'F#m11 (C#m pent)',    bass: 42, notes: [57, 61, 64, 68, 71], mel: [73, 76, 78, 80, 83, 80] },
-        { name: 'B7alt (Dm pent)',     bass: 47, notes: [57, 63, 67, 72, 74], mel: [74, 77, 79, 81, 84, 79] },
-        { name: 'Emaj9#11 (D#m pent)', bass: 40, notes: [56, 63, 66, 70, 73], mel: [75, 78, 80, 82, 85, 82] },
-        { name: 'Abmaj9#11 (Gm pent)', bass: 44, notes: [55, 58, 60, 62, 67], mel: [79, 77, 74, 70, 74, 77] }
+        { name: 'Dm11',      bass: 38, notes: [53, 57, 60, 64, 67], mel: [{ n: 76, at: 0.5, dur: 1.4, vel: 0.52 }, { n: 79, at: 2.0, dur: 0.8, vel: 0.48 }, { n: 74, at: 3.0, dur: 1.0, vel: 0.44 }] },
+        { name: 'G7alt',     bass: 43, notes: [53, 59, 63, 68, 70], mel: [{ n: 75, at: 0.75, dur: 0.9, vel: 0.50 }, { n: 73, at: 1.75, dur: 0.65, vel: 0.46 }, { n: 70, at: 2.5, dur: 1.35, vel: 0.50 }] },
+        { name: 'Cmaj9#11',  bass: 36, notes: [52, 59, 62, 66, 69], mel: [{ n: 78, at: 0.25, dur: 1.65, vel: 0.56 }, { n: 83, at: 2.0, dur: 1.1, vel: 0.52 }, { n: 81, at: 3.25, dur: 0.75, vel: 0.42 }] },
+        { name: 'Cmaj13#11', bass: 36, notes: [52, 57, 59, 62, 66], mel: [{ n: 79, at: 0.5, dur: 1.75, vel: 0.48 }, { n: 76, at: 2.5, dur: 1.2, vel: 0.38 }] },
+        { name: 'F#m11',     bass: 42, notes: [57, 61, 64, 68, 71], mel: [{ n: 73, at: 0.5, dur: 0.9, vel: 0.48 }, { n: 76, at: 1.5, dur: 0.9, vel: 0.52 }, { n: 80, at: 2.5, dur: 1.3, vel: 0.56 }] },
+        { name: 'B7alt',     bass: 47, notes: [57, 63, 67, 72, 74], mel: [{ n: 79, at: 0.25, dur: 1.1, vel: 0.50 }, { n: 77, at: 1.5, dur: 0.7, vel: 0.46 }, { n: 74, at: 2.25, dur: 0.7, vel: 0.44 }, { n: 72, at: 3.0, dur: 0.95, vel: 0.42 }] },
+        { name: 'Emaj9#11',  bass: 40, notes: [56, 63, 66, 70, 73], mel: [{ n: 82, at: 0.5, dur: 1.35, vel: 0.54 }, { n: 83, at: 2.0, dur: 1.85, vel: 0.56 }] },
+        { name: 'Emaj13#11', bass: 40, notes: [56, 61, 63, 66, 70], mel: [{ n: 85, at: 0.75, dur: 0.85, vel: 0.50 }, { n: 83, at: 1.75, dur: 0.95, vel: 0.46 }, { n: 80, at: 2.75, dur: 1.15, vel: 0.40 }] },
+        { name: 'Abmaj9#11', bass: 44, notes: [55, 58, 60, 62, 67], mel: [{ n: 79, at: 0.25, dur: 1.4, vel: 0.54 }, { n: 77, at: 1.75, dur: 0.85, vel: 0.48 }, { n: 74, at: 2.75, dur: 1.1, vel: 0.46 }] },
+        { name: 'Dbmaj9#11', bass: 37, notes: [53, 56, 60, 63, 67], mel: [{ n: 72, at: 0.5, dur: 1.2, vel: 0.48 }, { n: 77, at: 1.75, dur: 1.0, vel: 0.52 }, { n: 79, at: 2.85, dur: 1.0, vel: 0.50 }] },
+        { name: 'G13b9',     bass: 43, notes: [53, 56, 59, 64, 68], mel: [{ n: 80, at: 0.5, dur: 0.9, vel: 0.50 }, { n: 79, at: 1.5, dur: 0.9, vel: 0.46 }, { n: 76, at: 2.5, dur: 0.7, vel: 0.44 }, { n: 74, at: 3.25, dur: 0.7, vel: 0.42 }] },
+        { name: 'Cmaj9#11',  bass: 36, notes: [52, 59, 62, 66, 69], mel: [{ n: 76, at: 0.25, dur: 1.1, vel: 0.48 }, { n: 78, at: 1.5, dur: 2.25, vel: 0.54 }] }
       ];
 
-      let activeGroove = 'alt';
+      let activeGroove = 'lydian';
       function getProgression() { return activeGroove === 'lydian' ? GROOVE_LYDIAN : GROOVE_ALT; }
 
       let ac = null;
       let rhodes = null;
-      let guitarLead = null;
+      let fluteLead = null;
       let bassInst = null;
       let strings = null;
       let drumBus = null;
@@ -1416,7 +1420,7 @@ stages:
       }
 
       async function loadInstruments() {
-        if (rhodes && guitarLead && bassInst && strings) return true;
+        if (rhodes && fluteLead && bassInst && strings) return true;
         if (!window.Soundfont) {
           readout.textContent = 'OFFLINE (NO CDN)';
           return false;
@@ -1479,17 +1483,45 @@ stages:
           rhodesOut.connect(wet);
         }
 
-        // Clean hollowbody jazz guitar lead swimming gently in room verb
-        const leadBus = ac.createGain();
-        leadBus.gain.value = 0.72;
-        leadBus.connect(dry);
-        leadBus.connect(wet);
+        // Warm Mellotron Tape Flute bus (vintage lowpass + lush room verb + soft analog tape echo)
+        const fluteBus = ac.createGain();
+        fluteBus.gain.value = 0.72;
+        const fluteTone = ac.createBiquadFilter();
+        fluteTone.type = 'lowpass';
+        fluteTone.frequency.value = 3200; // warm tape-rolled highs
+        fluteBus.connect(fluteTone);
+
+        const fluteDry = ac.createGain();
+        fluteDry.gain.value = 0.68;
+        const fluteWet = ac.createGain();
+        fluteWet.gain.value = 0.62;
+        const echoDelay = ac.createDelay(1.0);
+        echoDelay.delayTime.value = 0.34;
+        const echoFb = ac.createGain();
+        echoFb.gain.value = 0.26;
+        const echoLp = ac.createBiquadFilter();
+        echoLp.type = 'lowpass';
+        echoLp.frequency.value = 1900;
+        const echoMix = ac.createGain();
+        echoMix.gain.value = 0.24;
+
+        fluteTone.connect(fluteDry);
+        fluteDry.connect(dry);
+        fluteTone.connect(fluteWet);
+        fluteWet.connect(room.input);
+        fluteTone.connect(echoDelay);
+        echoDelay.connect(echoLp);
+        echoLp.connect(echoFb);
+        echoFb.connect(echoDelay);
+        echoLp.connect(echoMix);
+        echoMix.connect(dry);
+        echoMix.connect(room.input);
 
         const stringBus = ac.createGain();
         stringBus.connect(dry);
         stringBus.connect(wet);
 
-        // Light 90s PS1 / Gran Turismo breakbeat bus (subtle & tucked in the back)
+        // Drum bus (DnB breakbeat on CH1, chill brushed fusion pocket on CH2)
         drumBus = ac.createGain();
         drumBus.gain.value = 0.46;
         const drumVerb = ac.createGain();
@@ -1507,14 +1539,61 @@ stages:
         bassFilter.connect(bassVerbSend);
         bassVerbSend.connect(room.input);
 
-        [rhodes, guitarLead, bassInst, strings] = await Promise.all([
+        [rhodes, fluteLead, bassInst, strings] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
-          window.Soundfont.instrument(ac, 'electric_guitar_jazz', { soundfont: 'MusyngKite', destination: leadBus }),
+          window.Soundfont.instrument(ac, 'flute', { soundfont: 'MusyngKite', destination: fluteBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
           window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus })
         ]);
         loading = false;
         return true;
+      }
+
+      // Chill smooth-jazz / Weather Channel brushed drum voices for CH2: LYDIAN
+      function playRimClick(when, vel) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, when);
+        osc.frequency.exponentialRampToValueAtTime(340, when + 0.022);
+        g.gain.setValueAtTime(0.18 * vel, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.032);
+        osc.connect(g); g.connect(drumBus);
+        osc.start(when); osc.stop(when + 0.04);
+      }
+
+      function playSoftBrush(when, vel, long) {
+        const dur = long ? 0.14 : 0.055;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.42));
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 5400;
+        bp.Q.value = 0.8;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.095 * vel, when);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        src.connect(bp); bp.connect(g); g.connect(drumBus);
+        src.start(when);
+      }
+
+      function scheduleChillFusionDrums(now, beat) {
+        // Warm, unhurried elevator-fusion pocket (soft kick + woody rim-click + airy brushed ride)
+        playBreakKick(now, 0.56);
+        playBreakKick(now + beat * 2.5, 0.44);
+        playRimClick(now + beat * 1.0, 0.72);
+        playRimClick(now + beat * 3.0, 0.68);
+        playRimClick(now + beat * 3.75, 0.30);
+
+        for (let i = 0; i < 8; i++) {
+          const isAccent = (i % 2 === 0);
+          const isLong = (i === 2 || i === 6);
+          playSoftBrush(now + beat * (i * 0.5), isAccent ? 0.68 : 0.34, isLong);
+        }
       }
 
       // Tight 90s digital sampler breakbeat voices (tucked lightly in the back after bar 8)
@@ -1620,10 +1699,12 @@ stages:
 
         // Update chord readout right when the bar actually hits
         const uiDelay = Math.max(0, (barStart - ac.currentTime) * 1000);
-        const label = chord.name + (inBreakbeat ? ' · 🥁' : '');
+        const barNum = (barIdx % prog.length) + 1;
+        const drumTag = activeGroove === 'lydian' ? ` · ${barNum}/12` : (inBreakbeat ? ' · 🥁' : '');
+        const label = chord.name + drumTag;
         setTimeout(() => { if (playing) readout.textContent = label; }, uiDelay);
 
-        // Straight 16th-grid Phaser Rhodes comp (beat 0 and beat 2.5) locked cleanly to the breakbeat
+        // Straight 16th-grid Phaser Rhodes comp (beat 0 and beat 2.5)
         chord.notes.forEach((n, i) => {
           rhodes.play(n, barStart + i * 0.016, { duration: beat * 2.4, gain: 0.70 });
           rhodes.play(n, barStart + beat * 2.5 + i * 0.014, { duration: beat * 1.45, gain: 0.44 });
@@ -1634,13 +1715,11 @@ stages:
           strings.play(n + 12, barStart + 0.04, { duration: barDur * 0.94, gain: 0.15 });
         });
 
-        // Lead line: Rhodes motif on CH1, clean hollowbody jazz guitar pentatonic cascade on CH2!
+        // Lead line: Rhodes motif on CH1, lyrical 12-bar Mellotron Tape Flute on CH2!
         if (chord.mel) {
-          if (activeGroove === 'lydian' && guitarLead) {
-            const offsets = [0.5, 1.0, 1.5, 2.25, 2.75, 3.5];
-            chord.mel.forEach((note, idx) => {
-              const t = barStart + beat * offsets[idx % offsets.length];
-              guitarLead.play(note, t, { duration: beat * 0.85, gain: 0.56 });
+          if (activeGroove === 'lydian' && fluteLead) {
+            chord.mel.forEach((ev) => {
+              fluteLead.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel });
             });
           } else {
             rhodes.play(chord.mel[0], barStart + beat * 0.75, { duration: beat * 0.72, gain: 0.50 });
@@ -1655,8 +1734,10 @@ stages:
         bassInst.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 0.95, gain: 0.40 });
         bassInst.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.95, gain: 0.38 });
 
-        // Double-time 187.5 BPM jungle breakbeat (+12ms offset to align with SoundFont sample attack)
-        if (inBreakbeat) {
+        // Drums: chill brushed fusion pocket on CH2; 187.5 BPM jungle breakbeat on CH1 (after Round 1)
+        if (activeGroove === 'lydian') {
+          scheduleChillFusionDrums(barStart + 0.012, beat);
+        } else if (inBreakbeat) {
           scheduleBreakbeat(barStart + 0.012, beat);
         }
 
@@ -1674,38 +1755,74 @@ stages:
         stepTimer = setTimeout(schedulerTick, 80);
       }
 
-      btn.addEventListener('click', async () => {
+      let userStopped = false;
+
+      async function startJazz(fromAuto) {
+        if (loading || playing) return;
+        try {
+          const ok = await loadInstruments();
+          if (!ok) { btn.textContent = '♪ 8s JAZZ: OFF'; return; }
+        } catch (err) {
+          loading = false;
+          btn.textContent = '♪ 8s JAZZ: OFF';
+          readout.textContent = 'LOAD ERR';
+          return;
+        }
+        if (ac.state === 'suspended') {
+          try { await ac.resume(); } catch (_) {}
+        }
+        if (ac.state !== 'running') {
+          // Browser blocked autoplay before user gesture; wait for first tap/click
+          btn.textContent = '♪ 8s JAZZ: READY';
+          if (fromAuto) armGestureAutoStart();
+          return;
+        }
+        playing = true;
+        barIdx = 0;
+        nextBarTime = ac.currentTime + 0.08;
+        btn.classList.add('playing');
+        btn.textContent = '■ 8s JAZZ: ON';
+        schedulerTick();
+      }
+
+      function stopJazz() {
+        playing = false;
+        userStopped = true;
+        if (stepTimer) clearTimeout(stepTimer);
+        stepTimer = null;
+        if (rhodes) rhodes.stop();
+        if (fluteLead) fluteLead.stop();
+        if (bassInst) bassInst.stop();
+        if (strings) strings.stop();
+        barIdx = 0;
+        btn.classList.remove('playing');
+        btn.textContent = '♪ 8s JAZZ: OFF';
+        readout.textContent = '';
+      }
+
+      function armGestureAutoStart() {
+        const unlock = (e) => {
+          if (userStopped || playing) return;
+          if (e && e.target === btn) return; // let btn's own click handler run
+          startJazz(false);
+        };
+        document.addEventListener('pointerdown', unlock, { once: true });
+        document.addEventListener('keydown', unlock, { once: true });
+      }
+
+      btn.addEventListener('click', () => {
         if (loading) return;
         if (!playing) {
-          try {
-            const ok = await loadInstruments();
-            if (!ok) { btn.textContent = '♪ 8s JAZZ: OFF'; return; }
-          } catch (err) {
-            loading = false;
-            btn.textContent = '♪ 8s JAZZ: OFF';
-            readout.textContent = 'LOAD ERR';
-            return;
-          }
-          if (ac.state === 'suspended') await ac.resume();
-          playing = true;
-          barIdx = 0;
-          nextBarTime = ac.currentTime + 0.08;
-          btn.classList.add('playing');
-          btn.textContent = '■ 8s JAZZ: ON';
-          schedulerTick();
+          userStopped = false;
+          startJazz(false);
         } else {
-          playing = false;
-          if (stepTimer) clearTimeout(stepTimer);
-          stepTimer = null;
-          if (rhodes) rhodes.stop();
-          if (guitarLead) guitarLead.stop();
-          if (bassInst) bassInst.stop();
-          if (strings) strings.stop();
-          barIdx = 0;
-          btn.classList.remove('playing');
-          btn.textContent = '♪ 8s JAZZ: OFF';
-          readout.textContent = '';
+          stopJazz();
         }
+      });
+
+      // Auto-start CH2: LYDIAN on page load (or on first click/tap if browser blocks autoplay)
+      window.addEventListener('load', () => {
+        if (!userStopped && !playing) startJazz(true);
       });
 
       if (grooveBtn) {
