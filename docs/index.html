@@ -957,10 +957,10 @@ stages:
       let bassInst = null;
       let strings = null;
       let drumBus = null;
-      let chimeBus = null;
       let loading = false;
       let playing = false;
       let stepTimer = null;
+      let nextBarTime = 0;
       let barIdx = 0;
 
       function createWarmRoom(ctx) {
@@ -1028,14 +1028,9 @@ stages:
         stringBus.connect(dry);
         stringBus.connect(wet);
 
-        chimeBus = ac.createGain();
-        chimeBus.gain.value = 0.55;
-        chimeBus.connect(dry);
-        chimeBus.connect(wet);
-
         // Light 90s PS1 / Gran Turismo breakbeat bus (subtle & tucked in the back)
         drumBus = ac.createGain();
-        drumBus.gain.value = 0.48;
+        drumBus.gain.value = 0.46;
         const drumVerb = ac.createGain();
         drumVerb.gain.value = 0.14;
         drumBus.connect(dry);
@@ -1058,63 +1053,6 @@ stages:
         ]);
         loading = false;
         return true;
-      }
-
-      // Lush 90s Mark Tree / Bar-Chime watery shimmer sweep signaling section turnarounds
-      function playChimeSweep(when) {
-        const chimeNotes = [84, 86, 88, 90, 91, 93, 95, 96, 98, 100, 102, 103, 105, 107, 108, 110, 112];
-        chimeNotes.forEach((m, idx) => {
-          const t = when + idx * 0.036;
-          const freq = 440 * Math.pow(2, (m - 69) / 12);
-          const osc = ac.createOscillator();
-          const overtone = ac.createOscillator();
-          const g = ac.createGain();
-          const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
-
-          osc.type = 'sine';
-          overtone.type = 'sine';
-          osc.frequency.setValueAtTime(freq, t);
-          overtone.frequency.setValueAtTime(freq * 2.756, t); // real metallic bar partial
-
-          const envPeak = 0.022 * (0.65 + 0.35 * Math.sin((idx / chimeNotes.length) * Math.PI));
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.linearRampToValueAtTime(envPeak, t + 0.012);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
-
-          osc.connect(g);
-          overtone.connect(g);
-          if (pan) {
-            pan.pan.setValueAtTime(-0.65 + (idx / (chimeNotes.length - 1)) * 1.3, t);
-            g.connect(pan);
-            pan.connect(chimeBus);
-          } else {
-            g.connect(chimeBus);
-          }
-          osc.start(t); overtone.start(t);
-          osc.stop(t + 1.0); overtone.stop(t + 1.0);
-        });
-
-        // Subtle watery airy shimmer wash underneath the chimes
-        const dur = 0.85;
-        const len = Math.floor(ac.sampleRate * dur);
-        const buf = ac.createBuffer(1, len, ac.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          const env = Math.sin((i / len) * Math.PI);
-          d[i] = (Math.random() * 2 - 1) * env * 0.35;
-        }
-        const src = ac.createBufferSource();
-        src.buffer = buf;
-        const bp = ac.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(3200, when);
-        bp.frequency.exponentialRampToValueAtTime(7800, when + dur);
-        bp.Q.value = 3.2;
-        const ng = ac.createGain();
-        ng.gain.setValueAtTime(0.035, when);
-        ng.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-        src.connect(bp); bp.connect(ng); ng.connect(chimeBus);
-        src.start(when);
       }
 
       // Tight 90s digital sampler breakbeat voices (tucked lightly in the back after bar 8)
@@ -1210,52 +1148,59 @@ stages:
         }
       }
 
-      function scheduleBar() {
-        if (!playing || !ac || !rhodes) return;
+      function scheduleBar(barStart) {
         const chord = PROGRESSION[barIdx % PROGRESSION.length];
         const nextChord = PROGRESSION[(barIdx + 1) % PROGRESSION.length];
         const inBreakbeat = barIdx >= PROGRESSION.length;
-        readout.textContent = chord.name + (inBreakbeat ? ' · 🥁' : '');
-        const now = ac.currentTime + 0.06;
-        const beat = 0.64; // ~94 BPM smooth WeatherStar groove
+        const beat = 0.64; // 93.75 BPM half-time Rhodes / 187.5 BPM double-time jungle
         const barDur = beat * 4;
 
-        // Real sampled Fender Rhodes rolled chord + syncopated comp
+        // Update chord readout right when the bar actually hits
+        const uiDelay = Math.max(0, (barStart - ac.currentTime) * 1000);
+        const label = chord.name + (inBreakbeat ? ' · 🥁' : '');
+        setTimeout(() => { if (playing) readout.textContent = label; }, uiDelay);
+
+        // Straight 16th-grid Rhodes comp (beat 0 and beat 2.5) locked cleanly to the breakbeat
         chord.notes.forEach((n, i) => {
-          rhodes.play(n, now + i * 0.032, { duration: beat * 2.7, gain: 0.72 });
-          rhodes.play(n, now + beat * 2.66 + i * 0.022, { duration: beat * 1.45, gain: 0.46 });
+          rhodes.play(n, barStart + i * 0.016, { duration: beat * 2.4, gain: 0.72 });
+          rhodes.play(n, barStart + beat * 2.5 + i * 0.014, { duration: beat * 1.45, gain: 0.46 });
         });
 
-        // Subtle Mellotron-style tape strings swelling softly behind upper extensions
+        // Subtle Mellotron-style tape strings swelling behind upper extensions
         chord.notes.slice(1, 4).forEach((n) => {
-          strings.play(n + 12, now + 0.08, { duration: barDur * 0.92, gain: 0.14 });
+          strings.play(n + 12, barStart + 0.04, { duration: barDur * 0.94, gain: 0.14 });
         });
 
-        // Tasteful Rhodes top-line motif
+        // Straight 16th-quantized Rhodes top-line motif (beats 0.75, 1.5, 2.25, 3.5)
         if (chord.mel) {
-          rhodes.play(chord.mel[0], now + beat * 0.66, { duration: beat * 0.95, gain: 0.52 });
-          rhodes.play(chord.mel[1], now + beat * 1.66, { duration: beat * 0.72, gain: 0.45 });
-          rhodes.play(chord.mel[2], now + beat * 2.33, { duration: beat * 1.15, gain: 0.56 });
-          rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
+          rhodes.play(chord.mel[0], barStart + beat * 0.75, { duration: beat * 0.72, gain: 0.50 });
+          rhodes.play(chord.mel[1], barStart + beat * 1.5,  { duration: beat * 0.72, gain: 0.44 });
+          rhodes.play(chord.mel[2], barStart + beat * 2.25, { duration: beat * 1.15, gain: 0.54 });
+          rhodes.play(chord.mel[3], barStart + beat * 3.5,  { duration: beat * 0.50, gain: 0.42 });
         }
 
-        // Watery Mark Tree / bar-chime shimmer sweep on bar 8 turnaround (and halfway at bar 4)
-        if (barIdx % 8 === 7 || barIdx % 8 === 3) {
-          playChimeSweep(now + beat * 3.1);
-        }
+        // Warm upright bass locked on beats 0, 2.0, 3.0
+        bassInst.play(chord.bass, barStart, { duration: beat * 1.9, gain: 0.50 });
+        bassInst.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 0.95, gain: 0.40 });
+        bassInst.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.95, gain: 0.38 });
 
-        // Warm upright bass bumped a hair with a touch of room verb
-        bassInst.play(chord.bass, now, { duration: beat * 1.9, gain: 0.50 });
-        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.40 });
-        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.38 });
-
-        // After 1 full 8-bar round, drop in the light 90s videogame digital breakbeat
+        // Double-time 187.5 BPM jungle breakbeat (+12ms offset to align with SoundFont sample attack)
         if (inBreakbeat) {
-          scheduleBreakbeat(now, beat);
+          scheduleBreakbeat(barStart + 0.012, beat);
         }
 
         barIdx++;
-        stepTimer = setTimeout(scheduleBar, barDur * 1000);
+      }
+
+      // Sample-accurate Web Audio lookahead scheduler (zero setTimeout bar drift!)
+      function schedulerTick() {
+        if (!playing || !ac) return;
+        const barDur = 0.64 * 4;
+        while (nextBarTime < ac.currentTime + 0.35) {
+          scheduleBar(nextBarTime);
+          nextBarTime += barDur;
+        }
+        stepTimer = setTimeout(schedulerTick, 80);
       }
 
       btn.addEventListener('click', async () => {
@@ -1272,9 +1217,11 @@ stages:
           }
           if (ac.state === 'suspended') await ac.resume();
           playing = true;
+          barIdx = 0;
+          nextBarTime = ac.currentTime + 0.08;
           btn.classList.add('playing');
           btn.textContent = '■ 8s JAZZ: ON';
-          scheduleBar();
+          schedulerTick();
         } else {
           playing = false;
           if (stepTimer) clearTimeout(stepTimer);
