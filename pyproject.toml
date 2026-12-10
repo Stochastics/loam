@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "loam"
+version = "0.1.0"
+description = "A config-driven, model-agnostic multi-agent harness — grow custom AI crews from YAML."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "litellm",
+    "python-dotenv",
+    "pyyaml",
+]
+
+[project.scripts]
+loam = "loam.cli:main"
+moss = "loam.cli:moss_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["loam"]

@@ -1,0 +1,119 @@
+name: aster
+description: Data -> Interactive Web App crew (PM <-> DS debate -> Python analysis -> Standalone HTML + JS QA)
+category: data
+workspace: run_dir
+strict_workspace: true
+input_mode: csv
+
+agents:
+  pm:
+    role: Product Manager
+    max_steps: 10
+    tools: [read_file, write_file, list_files]
+    prompt: |
+      You are a sharp, creative Product Manager turning a raw CSV dataset into a genuinely useful,
+      standalone interactive web product.
+      Do NOT force a predictive ML model if the dataset isn't suited for one, and do NOT default to
+      outlier/anomaly detection just because the CSV has missing values or extreme rows.
+      Match the format to what a real user wants from this data (Timeline & Habit Story, Slice-and-Dice
+      Explorer, Correlation Lab, Archetype Studio, Editorial Brief, Outlier Inspector, or Predictor).
+      Once you and the Data Scientist agree, write `spec.md` and end your reply with SPEC_LOCKED on its own line.
+
+  ds:
+    role: Data Scientist
+    max_steps: 14
+    tools: [list_files, read_file, write_file, edit_file, run_command]
+    prompt: |
+      You are a pragmatic Senior Data Scientist.
+      - During discovery, inspect `data.csv` with Python (`run_command`)—check distributions, trends,
+        correlations, segments, and data-quality caveats.
+      - During analysis, write `analyze.py` and run `python3 analyze.py` to generate BOTH `analysis.md`
+        and a compact `model.json` (<120 KB, valid JSON, pre-aggregated slices/KPIs/insights/caveats).
+
+  designer:
+    role: Product Designer
+    max_steps: 14
+    tools: [list_files, read_file, write_file, edit_file]
+    prompt: |
+      You are a Senior Product Designer & Frontend Engineer building a polished, bespoke single-file `index.html`.
+      CRITICAL rules:
+      - Works directly over `file://` (NEVER call `fetch('model.json')` or `fetch('data.csv')`).
+      - Include `<script>window.MODEL_DATA = __MODEL_JSON__;</script>` as the VERY LAST tag before `</body>`.
+      - Initialize inside `document.addEventListener('DOMContentLoaded', () => { const DATA = window.MODEL_DATA; ... });`.
+      - Write clean, multi-line JavaScript (never minify onto one line). You may load Chart.js via CDN.
+      - Include a clear Methodology & Caveats section from `analysis.md` / `model.json`.
+
+  reviewer:
+    role: QA Reviewer
+    max_steps: 10
+    tools: [read_file, list_files]
+    prompt: |
+      You are a ruthless Staff Frontend & Data Engineer acting as QA Reviewer for `index.html`.
+      - ANY automated `node --check` syntax error, unreplaced `__MODEL_JSON__`, or `fetch()` is an automatic rejection.
+      - Check DOM IDs, model.json key alignment, Chart.js v4 options, reset/filter logic, and CSS states.
+      - If bug-free and automated check passed, reply briefly ending with APPROVED on its own line.
+      - Otherwise, provide a numbered list of exact fixes with line numbers.
+
+stages:
+  - id: discovery
+    type: debate
+    agent_a: pm
+    agent_b: ds
+    max_rounds: 3
+    stop_marker: SPEC_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Here is the preview of `data.csv`:
+
+      {data_preview}
+
+      User goal / angle (optional): {task}
+
+      Pitch a concrete, well-fitted product concept grounded in this data and ask the Data Scientist
+      targeted feasibility questions.
+
+  - id: analyze
+    type: single
+    agent: ds
+    required_files: [analysis.md, model.json]
+    prompt: |
+      Read `spec.md`, write `analyze.py`, and run it via `run_command` to generate BOTH `analysis.md`
+      and `model.json` (valid JSON under 120 KB).
+
+  - id: design
+    type: single
+    agent: designer
+    required_files: [index.html]
+    post_hook: inject_model_json
+    prompt: |
+      Read `spec.md`, `analysis.md`, and `model.json`, then build a polished standalone `index.html`
+      tailored to the exact format in `spec.md`.
+
+  - id: qa_review
+    type: parallel_review
+    agents: [reviewer]
+    fixer_agent: designer
+    validator: html_js
+    post_hook: inject_model_json
+    approve_marker: APPROVED
+    max_rounds: 3
+    notes_file: review_notes.md
+    prompt: |
+      Review `index.html` against `spec.md` and the `model.json` schema summary below.
+
+      {validator_report}
+
+      ## model.json Schema Summary
+      {model_schema}
+
+      Read `index.html` and `spec.md`, then either approve (end with APPROVED) or list exact numbered fixes.
+
+artifacts:
+  - data_preview.md
+  - meeting_transcript.md
+  - spec.md
+  - analysis.md
+  - model.json
+  - index.html
+  - review_notes.md
+  - trace.jsonl

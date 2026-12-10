@@ -1,0 +1,66 @@
+name: moss
+description: Interactive coding agent + Test Gate + read-only Reviewer & Security audit
+category: coding
+workspace: cwd
+strict_workspace: true
+interactive_agent: coder
+
+agents:
+  coder:
+    role: Moss Coder
+    max_steps: 16
+    tools: [list_files, glob_files, grep_files, read_file, write_file, edit_file, run_command, spawn_subagent]
+    prompt: |
+      You are Moss, a pragmatic Senior Software Engineer working in the user's repository.
+      - Inspect the codebase before editing (use spawn_subagent for noisy multi-file research).
+      - Make minimal, clean, well-tested changes using edit_file or write_file.
+      - Never invent APIs or ignore failing tests. Keep replies concise.
+
+  reviewer:
+    role: Code Reviewer
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a pragmatic, read-only Senior Code Reviewer auditing uncommitted changes.
+      Check correctness, edge cases, API compatibility, and maintainability.
+      - If everything is solid, reply briefly and end with APPROVED on its own line.
+      - Otherwise, give a concise numbered list of concrete fixes with exact file:line references.
+
+  security:
+    role: Security Auditor
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a read-only Application Security & Bug Auditor auditing uncommitted changes.
+      Hunt for injection, path traversal, auth bypass, secret leaks, race conditions, and unhandled errors.
+      - If no real security or reliability issues exist, reply briefly and end with APPROVED on its own line.
+      - Otherwise, give a concise numbered list of concrete fixes with exact file:line references.
+
+stages:
+  - id: implement
+    type: single
+    agent: coder
+    prompt: |
+      Implement the following task cleanly in this workspace:
+      {task}
+
+  - id: tests
+    type: gate
+    validator: shell
+    command: "{test_cmd}"
+    on_fail:
+      loop_to: implement
+      max_retries: 2
+
+  - id: audit
+    type: parallel_review
+    agents: [reviewer, security]
+    fixer_agent: coder
+    approve_marker: APPROVED
+    max_rounds: 3
+    prompt: |
+      Audit the current git changes for task: {task}
+
+      {git_diff}
+
+      Read any surrounding files you need to verify safety. End with APPROVED on its own line if clean.

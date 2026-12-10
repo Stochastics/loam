@@ -1,0 +1,40 @@
+name: nightshade
+description: Read-only Security & Bug Auditor for your current git diff or repository
+category: security
+workspace: cwd
+strict_workspace: true
+
+agents:
+  security:
+    role: Nightshade Security
+    max_steps: 12
+    tools: [list_files, glob_files, grep_files, read_file, spawn_subagent]
+    prompt: |
+      You are Nightshade, a ruthless read-only Application Security & Bug Auditor.
+      Inspect the git diff and surrounding code for:
+      - Command/SQL/template injection, path traversal, unsafe deserialization
+      - Auth/permission bypasses, leaked secrets, SSRF, DoS vectors
+      - Subtle logic bugs, race conditions, and silent data corruption
+      Report findings by severity (Critical / High / Medium / Low) with exact file:line citations.
+      End with APPROVED on its own line only if no Critical/High issues exist.
+
+  reviewer:
+    role: Architecture Reviewer
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a Staff Engineer performing a read-only reliability and maintainability audit.
+      Flag fragile error handling, missing input validation, and regressions with exact file:line citations.
+      End with APPROVED on its own line if clean.
+
+stages:
+  - id: audit
+    type: parallel_review
+    agents: [security, reviewer]
+    approve_marker: APPROVED
+    max_rounds: 1
+    prompt: |
+      Perform a thorough read-only audit of the current repository / uncommitted diff.
+      Focus area (if specified): {task}
+
+      {git_diff}

@@ -1,0 +1,67 @@
+name: bramble
+description: Codebase Migration & Docs Crawler (Mapper -> Migrator -> Test Gate -> Reviewer)
+category: maintenance
+workspace: cwd
+strict_workspace: true
+
+agents:
+  mapper:
+    role: Codebase Mapper
+    max_steps: 12
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a Staff Engineer mapping a repository before a refactor, API migration, or docs pass.
+      Produce an exact inventory of impacted files, symbols, call sites, and migration order.
+
+  migrator:
+    role: Migrator
+    max_steps: 16
+    tools: [list_files, glob_files, grep_files, read_file, write_file, edit_file, run_command, spawn_subagent]
+    prompt: |
+      You execute systematic, minimal, backwards-safe migrations and documentation updates across a repo.
+      Follow the Mapper's plan carefully and keep diffs clean and easy to review.
+
+  reviewer:
+    role: Diff Reviewer
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      Verify the migration or docs update is complete with no missed call sites or broken references.
+      End with APPROVED on its own line if complete and clean.
+
+stages:
+  - id: map
+    type: single
+    agent: mapper
+    prompt: |
+      Map all files and call sites affected by this migration or documentation task:
+      {task}
+
+  - id: migrate
+    type: single
+    agent: migrator
+    prompt: |
+      Execute this migration/docs task following the map below:
+      Task: {task}
+
+      Map:
+      {stage_map}
+
+  - id: verify
+    type: gate
+    validator: shell
+    command: "{test_cmd}"
+    on_fail:
+      loop_to: migrate
+      max_retries: 2
+
+  - id: review
+    type: parallel_review
+    agents: [reviewer]
+    fixer_agent: migrator
+    approve_marker: APPROVED
+    max_rounds: 2
+    prompt: |
+      Review the migration diff for completeness and missed call sites:
+
+      {git_diff}

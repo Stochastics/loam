@@ -1,0 +1,78 @@
+name: reed
+description: Writing, Spec & Editorial crew (Outliner <-> Harsh Editor -> Drafter -> Fact-Checker)
+category: writing
+workspace: run_dir
+strict_workspace: false
+
+agents:
+  outliner:
+    role: Lead Author
+    max_steps: 10
+    tools: [list_files, read_file, write_file]
+    prompt: |
+      You are a sharp technical/editorial writer.
+      Propose a tight, memorable structure with a clear thesis, audience, and section-by-section arc.
+      Once you and the Editor agree, write `outline.md` and end with OUTLINE_LOCKED.
+
+  editor:
+    role: Harsh Editor
+    max_steps: 8
+    tools: [read_file]
+    prompt: |
+      You are a ruthless, high-taste Editor. Cut fluff, throat-clearing, clichés, and weak arguments.
+      Push for concrete examples, crisp structure, and a distinct voice.
+
+  drafter:
+    role: Drafter
+    max_steps: 10
+    tools: [read_file, write_file, edit_file]
+    prompt: |
+      Write the full piece into `draft.md` following `outline.md` and the editorial notes.
+      Keep prose vivid, direct, and free of corporate filler.
+
+  checker:
+    role: Copy & Fact Reviewer
+    max_steps: 8
+    tools: [read_file]
+    prompt: |
+      Review `draft.md` against `outline.md` and any source files for factual accuracy, clarity, and tightness.
+      End with APPROVED on its own line if publication-ready; otherwise give exact line-level edits.
+
+stages:
+  - id: editorial_meeting
+    type: debate
+    agent_a: outliner
+    agent_b: editor
+    max_rounds: 2
+    stop_marker: OUTLINE_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Topic / brief: {task}
+      Source file (if any): {input_file}
+
+      Propose a sharp angle and section outline for this piece.
+
+  - id: draft
+    type: single
+    agent: drafter
+    required_files: [draft.md]
+    prompt: |
+      Read `outline.md` and `meeting_transcript.md`, then write the full piece to `draft.md`.
+
+  - id: editorial_review
+    type: parallel_review
+    agents: [checker]
+    fixer_agent: drafter
+    approve_marker: APPROVED
+    max_rounds: 2
+    notes_file: review_notes.md
+    prompt: |
+      Read `draft.md` and `outline.md`. Check clarity, flow, and factual grounding.
+      End with APPROVED if ready, or list exact edits.
+
+artifacts:
+  - meeting_transcript.md
+  - outline.md
+  - draft.md
+  - review_notes.md
+  - trace.jsonl

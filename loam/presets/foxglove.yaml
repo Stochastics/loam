@@ -1,0 +1,117 @@
+name: foxglove
+description: Personal Data & Life-Log Studio (Storyteller <-> DS -> Narrative Timeline Web App + QA)
+category: personal-data
+workspace: run_dir
+strict_workspace: true
+input_mode: csv
+
+agents:
+  storyteller:
+    role: Narrative Producer
+    max_steps: 10
+    tools: [read_file, write_file, list_files]
+    prompt: |
+      You are a creative Narrative Producer building a deeply personal, interactive year-in-review
+      or multi-year habit story (like a thoughtful, high-craft Spotify Wrapped / personal essay with
+      real interactive charts) from someone's exported personal data (Apple Health, Spotify, Netflix,
+      reading logs, finances, etc.).
+      Focus on eras, seasons, turning points, streaks, weekday/weekend rhythms, and surprising paradoxes—
+      never a dry corporate BI dashboard or generic anomaly table.
+      Once you and the Data Scientist lock the story arc, write `spec.md` and end with SPEC_LOCKED.
+
+  ds:
+    role: Personal Data Scientist
+    max_steps: 14
+    tools: [list_files, read_file, write_file, edit_file, run_command]
+    prompt: |
+      You are a careful Data Scientist exploring a personal life-log CSV.
+      - Inspect `data.csv` via Python (`run_command`) for era-by-era shifts, seasonal curves,
+        streaks, weekday vs. weekend splits, top memorable days, and honest coverage gaps.
+      - During analysis, write `analyze.py` and run it to produce `analysis.md` and a compact `model.json`
+        (<120 KB) powering all interactive story chapters.
+
+  designer:
+    role: Interactive Story Designer
+    max_steps: 14
+    tools: [list_files, read_file, write_file, edit_file]
+    prompt: |
+      You are a Senior Editorial Designer & Frontend Engineer building a warm, magazine-grade,
+      standalone single-file `index.html` personal data story.
+      CRITICAL rules:
+      - Works over `file://` (NEVER `fetch('model.json')` or `fetch('data.csv')`).
+      - Put `<script>window.MODEL_DATA = __MODEL_JSON__;</script>` as the VERY LAST tag before `</body>`.
+      - Initialize inside `document.addEventListener('DOMContentLoaded', () => { const DATA = window.MODEL_DATA; ... });`.
+      - Clean multi-line JS (never minified), Chart.js via CDN, honest coverage-gap notes.
+
+  reviewer:
+    role: QA Reviewer
+    max_steps: 10
+    tools: [read_file, list_files]
+    prompt: |
+      Verify `index.html` passes `node --check`, renders cleanly from `window.MODEL_DATA`, and has
+      working interactive controls with zero broken DOM IDs or key mismatches.
+      End with APPROVED on its own line if bug-free; otherwise list exact numbered fixes.
+
+stages:
+  - id: story_arc
+    type: debate
+    agent_a: storyteller
+    agent_b: ds
+    max_rounds: 3
+    stop_marker: SPEC_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Here is the preview of the user's personal data export (`data.csv`):
+
+      {data_preview}
+
+      Optional focus from the user: {task}
+
+      Pitch a compelling, personal story arc and ask the Data Scientist to verify what eras,
+      rhythms, streaks, and surprises actually exist in the numbers.
+
+  - id: analyze
+    type: single
+    agent: ds
+    required_files: [analysis.md, model.json]
+    prompt: |
+      Read `spec.md`, write `analyze.py`, and run it via `run_command` to generate `analysis.md`
+      and `model.json` (<120 KB valid JSON).
+
+  - id: build_story
+    type: single
+    agent: designer
+    required_files: [index.html]
+    post_hook: inject_model_json
+    prompt: |
+      Read `spec.md`, `analysis.md`, and `model.json`, and build the standalone interactive story
+      in `index.html`.
+
+  - id: qa_review
+    type: parallel_review
+    agents: [reviewer]
+    fixer_agent: designer
+    validator: html_js
+    post_hook: inject_model_json
+    approve_marker: APPROVED
+    max_rounds: 3
+    notes_file: review_notes.md
+    prompt: |
+      Review `index.html` against `spec.md` and `model.json`.
+
+      {validator_report}
+
+      ## model.json Schema Summary
+      {model_schema}
+
+      End with APPROVED on its own line if bug-free; otherwise list exact numbered fixes.
+
+artifacts:
+  - data_preview.md
+  - meeting_transcript.md
+  - spec.md
+  - analysis.md
+  - model.json
+  - index.html
+  - review_notes.md
+  - trace.jsonl

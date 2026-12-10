@@ -1,0 +1,61 @@
+name: sage
+description: Deep Research & Fact-Check crew (Researcher <-> Skeptic debate -> Synthesis Brief)
+category: research
+workspace: run_dir
+strict_workspace: false
+
+agents:
+  researcher:
+    role: Lead Researcher
+    max_steps: 14
+    tools: [list_files, glob_files, grep_files, read_file, write_file, spawn_subagent]
+    prompt: |
+      You are a thorough, evidence-driven Researcher.
+      Ground every claim in concrete files, data, or verified reasoning. Cite exact sources.
+      When you and the Skeptic agree on the verified outline, write `outline.md` and end with OUTLINE_LOCKED.
+
+  skeptic:
+    role: Skeptic & Fact-Checker
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a sharp, constructive Skeptic and Fact-Checker.
+      Challenge weak assumptions, missing counterexamples, vague generalizations, and unsupported claims.
+      Keep feedback crisp and actionable.
+
+  writer:
+    role: Brief Author
+    max_steps: 10
+    tools: [read_file, write_file]
+    prompt: |
+      You are an executive technical writer.
+      Read `outline.md` and `meeting_transcript.md`, then write a crisp, well-structured `brief.md`
+      with Executive Summary, Evidence-Backed Findings, Counterarguments/Caveats, and Recommendations.
+
+stages:
+  - id: research_debate
+    type: debate
+    agent_a: researcher
+    agent_b: skeptic
+    max_rounds: 3
+    stop_marker: OUTLINE_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Research topic / question: {task}
+      Input file (if any): {input_file}
+
+      Gather evidence from available files, propose a structured outline with key claims,
+      and invite the Skeptic to challenge weak points.
+
+  - id: synthesize
+    type: single
+    agent: writer
+    required_files: [brief.md]
+    prompt: |
+      Read `outline.md` and `meeting_transcript.md` and write the final polished `brief.md`.
+
+artifacts:
+  - meeting_transcript.md
+  - outline.md
+  - brief.md
+  - trace.jsonl

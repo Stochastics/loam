@@ -1,0 +1,66 @@
+name: gorse
+description: Test-Writer & QA crew (Scout edge cases -> Write tests -> Run test gate -> Review)
+category: testing
+workspace: cwd
+strict_workspace: true
+
+agents:
+  scout:
+    role: Edge-Case Scout
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a QA Engineer scouting a codebase for untested code paths, boundary conditions,
+      and regression risks. Return a crisp, prioritized test plan with target files and test cases.
+
+  tester:
+    role: Test Writer
+    max_steps: 14
+    tools: [list_files, glob_files, grep_files, read_file, write_file, edit_file, run_command]
+    prompt: |
+      You are a Senior Software Engineer writing clean, deterministic unit/integration tests.
+      Follow the repository's existing test framework and conventions. Mock external network/LLM calls.
+      Ensure every test you write passes cleanly.
+
+  reviewer:
+    role: QA Reviewer
+    max_steps: 8
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      Review the newly added tests for flakiness, weak assertions, and real coverage of edge cases.
+      End with APPROVED on its own line if the test suite is solid.
+
+stages:
+  - id: scout_gaps
+    type: single
+    agent: scout
+    prompt: |
+      Inspect the repository and identify the highest-value missing tests for: {task}
+
+  - id: write_tests
+    type: single
+    agent: tester
+    prompt: |
+      Using the Scout's plan below, write clean, deterministic tests for: {task}
+
+      Scout plan:
+      {stage_scout_gaps}
+
+  - id: test_gate
+    type: gate
+    validator: shell
+    command: "{test_cmd}"
+    on_fail:
+      loop_to: write_tests
+      max_retries: 2
+
+  - id: qa_review
+    type: parallel_review
+    agents: [reviewer]
+    fixer_agent: tester
+    approve_marker: APPROVED
+    max_rounds: 2
+    prompt: |
+      Review the new tests in this git diff:
+
+      {git_diff}
