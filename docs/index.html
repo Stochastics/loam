@@ -1324,13 +1324,22 @@ stages:
         renderSlide(0);
       }
 
+      const SCEN_KEYS = Object.keys(SCENARIOS);
+
       setInterval(() => {
         if (!autoPlay) return;
         elapsed += 100;
         const pct = Math.min(100, (elapsed / DURATION) * 100);
         const bar = tabs[idx].querySelector('.walk-prog');
         if (bar) bar.style.width = pct + '%';
-        if (elapsed >= DURATION) renderSlide(idx + 1);
+        if (elapsed >= DURATION) {
+          if (idx + 1 >= currentSlides().length) {
+            const nextScen = SCEN_KEYS[(SCEN_KEYS.indexOf(activeScen) + 1) % SCEN_KEYS.length];
+            selectScenario(nextScen);
+          } else {
+            renderSlide(idx + 1);
+          }
+        }
       }, 100);
 
       scenBtns.forEach((b) => b.addEventListener('click', () => selectScenario(b.dataset.scen)));
@@ -1343,7 +1352,8 @@ stages:
         statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${currentSlides().length}`;
       });
 
-      selectScenario('business');
+      const initialScen = SCEN_KEYS[Math.floor(Math.random() * SCEN_KEYS.length)];
+      selectScenario(initialScen);
     })();
 
     // Real Studio-Sampled Rhodes + Upright Bass + Mellotron Strings (MusyngKite SoundFont via soundfont-player)
