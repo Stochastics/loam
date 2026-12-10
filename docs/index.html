@@ -73,7 +73,21 @@
       user-select: none;
     }
 
-    /* 5 switchable retro desktop wallpaper textures */
+    /* 7 switchable retro desktop wallpaper textures */
+    body[data-bg="retrowave"] {
+      background-color: #160c24;
+      background-image: url("assets/loam_retrowave.jpg");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
+    body[data-bg="liminal"] {
+      background-color: #2c4359;
+      background-image: url("assets/loam_liminal.jpg");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+    }
     body[data-bg="retro84"] {
       background-color: #1f3340;
       background-image: url("assets/loam_retro_1984.jpg");
@@ -526,7 +540,7 @@
     }
   </style>
 </head>
-<body data-bg="retro84">
+<body data-bg="retrowave">
   <header class="sysbar">
     <div class="sys-left">
       <span class="sys-brand">
@@ -544,7 +558,7 @@
       <button class="menu-btn" type="button" data-open="winModels">Models</button>
     </div>
     <div class="sys-right">
-      <button class="menu-btn" id="bgBtn" type="button">BG: 1984</button>
+      <button class="menu-btn" id="bgBtn" type="button">BG: Retrowave</button>
       <button class="menu-btn" id="themeBtn" type="button">Dark</button>
       <span class="sys-clock" id="sysClock">21:30</span>
     </div>
@@ -960,8 +974,10 @@ stages:
       themeBtn.textContent = next === 'dark' ? 'Classic' : 'Dark';
     });
 
-    // Desktop wallpaper texture switcher
+    // Desktop wallpaper texture switcher (persisted)
     const BGS = [
+      { id: 'retrowave', label: 'BG: Retrowave' },
+      { id: 'liminal', label: 'BG: Liminal' },
       { id: 'retro84', label: 'BG: 1984' },
       { id: 'topo', label: 'BG: Topo' },
       { id: 'linen', label: 'BG: Linen' },
@@ -970,11 +986,13 @@ stages:
     ];
     let bgIdx = 0;
     const bgBtn = document.getElementById('bgBtn');
-    bgBtn.addEventListener('click', () => {
-      bgIdx = (bgIdx + 1) % BGS.length;
+    function applyBg(idx) {
+      bgIdx = idx;
       document.body.setAttribute('data-bg', BGS[bgIdx].id);
       bgBtn.textContent = BGS[bgIdx].label;
-    });
+      try { localStorage.setItem('loam-desktop-bg', BGS[bgIdx].id); } catch (_) {}
+    }
+    bgBtn.addEventListener('click', () => applyBg((bgIdx + 1) % BGS.length));
 
     // Live menu bar clock
     function tickClock() {
