@@ -1485,14 +1485,14 @@ stages:
 
         // Warm Mellotron Tape Flute bus (vintage lowpass + lush room verb + soft analog tape echo)
         const fluteBus = ac.createGain();
-        fluteBus.gain.value = 0.72;
+        fluteBus.gain.value = 0.96;
         const fluteTone = ac.createBiquadFilter();
         fluteTone.type = 'lowpass';
-        fluteTone.frequency.value = 3200; // warm tape-rolled highs
+        fluteTone.frequency.value = 3400; // warm tape-rolled highs
         fluteBus.connect(fluteTone);
 
         const fluteDry = ac.createGain();
-        fluteDry.gain.value = 0.68;
+        fluteDry.gain.value = 0.84;
         const fluteWet = ac.createGain();
         fluteWet.gain.value = 0.62;
         const echoDelay = ac.createDelay(1.0);
