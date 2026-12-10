@@ -369,6 +369,39 @@
     @keyframes blink { 50% { opacity: 0; } }
 
     /* 4-Slide Broadcast Walkthrough ("How It Works") */
+    .walk-scenarios {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .walk-scenarios-lbl {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-right: 4px;
+    }
+    .scen-btn {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      background: rgba(7, 18, 48, 0.78);
+      color: var(--ice);
+      border: 1.5px solid #3c6fd1;
+      cursor: pointer;
+    }
+    .scen-btn:hover { border-color: var(--gold); color: var(--gold); }
+    .scen-btn.active {
+      background: var(--gold);
+      color: #081538;
+      border-color: var(--gold);
+    }
     .walk-tabs {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -686,6 +719,12 @@
         <span class="bar-meta" id="walkStatus">AUTO-PLAY · SLIDE 1 OF 4</span>
       </div>
       <div class="ws-body">
+        <div class="walk-scenarios" id="walkScenarios">
+          <span class="walk-scenarios-lbl">USE CASE:</span>
+          <button class="scen-btn active" type="button" data-scen="business">01 · BUSINESS / CSV REPORT</button>
+          <button class="scen-btn" type="button" data-scen="strategy">02 · STRATEGY / DUE DILIGENCE</button>
+          <button class="scen-btn" type="button" data-scen="engineering">03 · ENGINEERING / SECURITY</button>
+        </div>
         <div class="walk-tabs" id="walkTabs">
           <button class="walk-tab active" type="button" data-slide="0"><span>STEP 01</span><b>The Problem</b><span class="walk-prog"></span></button>
           <button class="walk-tab" type="button" data-slide="1"><span>STEP 02</span><b>Write YAML</b><span class="walk-prog"></span></button>
@@ -1055,74 +1094,188 @@ stages:
     wireCopy('yamlCopyBtn', () => yamlEl.textContent, 'COPY YAML');
     wireCopy('mixCopyBtn', () => document.getElementById('mixCode').textContent, 'COPY');
 
-    // Auto-playing 4-step Broadcast Walkthrough ("Problem -> YAML -> Run -> Verified")
+    // Auto-playing 4-step Broadcast Walkthrough with 3 selectable use cases (Business, Strategy, Engineering)
     (function initWalkthrough() {
-      const SLIDES = [
-        {
-          kicker: 'STEP 01 // THE PROBLEM',
-          title: 'Single-model agents ship broken output.',
-          copy: 'Most AI agents edit your files, compliment themselves ("Looks great!"), and stop — leaving behind failing tests, silent syntax errors, or security bugs the same model is blind to.',
-          lines: [
-            '<span class="f-dim">// Typical single-LLM agent run</span>',
-            '<span class="f-gold">$</span> agent "add rate limiting to /api/login"',
-            '<span class="f-dim">[llm]</span> edited api/limit.py',
-            '<span class="f-dim">[llm]</span> "All done! Looks clean and production-ready."',
-            '',
-            '<span class="f-err">✗ pytest: 2 FAILED (TypeError on missing IP header)</span>',
-            '<span class="f-err">✗ security: X-Forwarded-For spoofable bypass</span>',
-            '<span class="f-err">✗ zero trace log of what happened</span>'
-          ]
-        },
-        {
-          kicker: 'STEP 02 // CONFIGURE IN 15 LINES OF YAML',
-          title: 'Declare roles, gates & cross-model review.',
-          copy: 'In Loam, you define your crew in plain YAML: a fast local model to build, a hard deterministic pytest gate, and a completely different model family for read-only security review.',
-          lines: [
-            '<span class="f-dim"># .loam/my_crew.yaml</span>',
-            'name: my_crew',
-            'stages:',
-            '  - id: build',
-            '    type: single',
-            '    agent: coder        <span class="f-dim"># ollama/qwen2.5-coder:32b</span>',
-            '  - id: tests',
-            '    type: gate',
-            '    validator: shell',
-            '    command: "pytest"   <span class="f-gold"># fails -> loops back to build!</span>',
-            '  - id: audit',
-            '    type: parallel_review',
-            '    agents: [reviewer, security]  <span class="f-dim"># read-only, 2 vendors</span>'
-          ]
-        },
-        {
-          kicker: 'STEP 03 // RUN ONE COMMAND',
-          title: 'Gates catch failures and loop automatically.',
-          copy: 'Loam runs your stages deterministically. When pytest fails or a read-only auditor spots a bug, the exact error report is fed straight back to the builder until everything passes.',
-          lines: [
-            '<span class="f-gold">$</span> loam run .loam/my_crew.yaml "add rate limiting"',
-            '<span class="f-dim">[stage 1: build]</span> edited api/limit.py, tests/test_limit.py',
-            '<span class="f-err">[gate: pytest] FAIL (1 failed: missing header)</span>',
-            '<span class="f-gold">[loop -> build]</span> fixing root cause from pytest output...',
-            '<span class="f-ok">[gate: pytest] PASS — 14 passed in 0.36s</span>',
-            '<span class="f-ok">[reviewer | mistral-large-4] APPROVED</span>',
-            '<span class="f-ok">[security | deepseek-v3.2] APPROVED (0 issues)</span>'
-          ]
-        },
-        {
-          kicker: 'STEP 04 // VERIFIED OUTPUT + FULL TRACE',
-          title: 'Ship with receipts (code or data apps).',
-          copy: 'Every run leaves behind clean, inspectable artifacts — passing diffs, review notes, and a full trace.jsonl. Or drop a CSV into aster/foxglove to ship a standalone offline web app.',
-          lines: [
-            '<span class="f-ok">Loam "my_crew" complete! (APPROVED)</span>',
-            '  ✓ git diff         <span class="f-dim">clean, minimal, sandboxed</span>',
-            '  ✓ pytest gate      <span class="f-dim">14/14 passing</span>',
-            '  ✓ security audit   <span class="f-dim">0 findings (cross-model)</span>',
-            '  ✓ trace.jsonl      <span class="f-dim">every turn & tool call logged</span>',
-            '',
-            '<span class="f-dim">// Or for CSV datasets:</span>',
-            '<span class="f-gold">$</span> loam aster sales.csv -y  <span class="f-ok">-> standalone index.html</span>'
-          ]
-        }
-      ];
+      const SCENARIOS = {
+        business: [
+          {
+            kicker: 'BUSINESS // STEP 01 · THE PROBLEM',
+            title: 'Raw CSVs waste hours before a leadership review.',
+            copy: 'You have a messy 5,000-row customer churn, spend, or operations CSV due before a 2 PM meeting. Generic chatbots hallucinate totals, miss data traps, or spit out broken charts.',
+            lines: [
+              '<span class="f-dim">// Typical Monday morning with raw ops data</span>',
+              '<span class="f-gold">FILE:</span> q4_vendor_spend.csv (4,820 rows · 19 cols)',
+              '<span class="f-err">✗ ChatGPT upload: guessed averages without running Python</span>',
+              '<span class="f-err">✗ BI tool: 4 hours of manual cleaning & dashboard wiring</span>',
+              '<span class="f-err">✗ Duplicate invoices & missing dates silently skew totals</span>'
+            ]
+          },
+          {
+            kicker: 'BUSINESS // STEP 02 · CONFIGURE IN YAML',
+            title: 'Assign a PM, Data Scientist, Designer & QA.',
+            copy: 'Drop a 15-line YAML (or use built-in aster): a PM and Data Scientist debate the best format, Python crunches real numbers, a Designer builds an offline HTML app, and QA verifies it.',
+            lines: [
+              '<span class="f-dim"># Built-in preset: loam/presets/aster.yaml</span>',
+              'name: aster',
+              'input_mode: csv',
+              'stages:',
+              '  - id: discovery   <span class="f-dim"># PM <-> Data Scientist debate</span>',
+              '    type: debate',
+              '  - id: analyze     <span class="f-dim"># real Python -> model.json</span>',
+              '    type: single',
+              '  - id: design      <span class="f-dim"># standalone offline index.html</span>',
+              '    type: single',
+              '  - id: qa_review   <span class="f-gold"># hard node --check + QA gate!</span>',
+              '    validator: html_js'
+            ]
+          },
+          {
+            kicker: 'BUSINESS // STEP 03 · RUN ONE COMMAND',
+            title: 'Real Python math + automated JS verification.',
+            copy: 'Loam inspects your CSV, locks the spec, runs real Python scripts (zero hallucinated math), embeds the JSON inline, and blocks broken JS before you ever open the browser.',
+            lines: [
+              '<span class="f-gold">$</span> loam aster q4_vendor_spend.csv -y',
+              '<span class="f-dim">[debate ]</span> PM <-> DS -> SPEC_LOCKED ("Vendor Spend Explorer")',
+              '<span class="f-dim">[analyze]</span> python3 analyze.py -> 100% real aggregates',
+              '<span class="f-dim">[design ]</span> built standalone offline index.html',
+              '<span class="f-ok">[gate: node --check] PASS — 0 syntax errors</span>',
+              '<span class="f-ok">[qa reviewer] APPROVED</span>'
+            ]
+          },
+          {
+            kicker: 'BUSINESS // STEP 04 · READY TO SHARE',
+            title: 'Email one self-contained HTML file to the VP.',
+            copy: 'No server, no login, no BI license. Double-click index.html on any laptop — complete with interactive filters, methodology caveats, and a full audit trail.',
+            lines: [
+              '<span class="f-ok">Loam "aster" complete! (APPROVED)</span>',
+              '  ✓ index.html       <span class="f-dim">standalone interactive executive app</span>',
+              '  ✓ analysis.md      <span class="f-dim">written findings & data caveats</span>',
+              '  ✓ analyze.py       <span class="f-dim">reproducible Python math</span>',
+              '  ✓ trace.jsonl      <span class="f-dim">full audit trail of every step</span>'
+            ]
+          }
+        ],
+        strategy: [
+          {
+            kicker: 'STRATEGY // STEP 01 · THE PROBLEM',
+            title: 'Single-prompt memos are full of yes-man fluff.',
+            copy: 'Ask one LLM to write a competitive brief or vendor evaluation and it agrees with your premise, skips counterarguments, and invents confident-sounding claims.',
+            lines: [
+              '<span class="f-dim">// Typical single-LLM strategy memo</span>',
+              '<span class="f-gold">$</span> llm "write a brief on migrating from Snowflake to DuckDB"',
+              '<span class="f-err">✗ Sycophantic: only argues one side</span>',
+              '<span class="f-err">✗ Missing citations to your actual internal docs</span>',
+              '<span class="f-err">✗ Zero stress-testing of migration risks or costs</span>'
+            ]
+          },
+          {
+            kicker: 'STRATEGY // STEP 02 · CONFIGURE IN YAML',
+            title: 'Force a Researcher vs. Skeptic debate first.',
+            copy: 'Use built-in sage (or customize in YAML): a Lead Researcher gathers evidence from your local docs while a Skeptic from a different model family attacks every weak assumption.',
+            lines: [
+              '<span class="f-dim"># Built-in preset: loam/presets/sage.yaml</span>',
+              'name: sage',
+              'agents:',
+              '  researcher: { tools: [glob_files, grep_files, read_file] }',
+              '  skeptic:    { model: openrouter/mistral-large-4 }',
+              '  writer:     { tools: [read_file, write_file] }',
+              'stages:',
+              '  - id: research_debate',
+              '    type: debate          <span class="f-gold"># must satisfy Skeptic first!</span>',
+              '    agent_a: researcher',
+              '    agent_b: skeptic',
+              '  - id: synthesize        <span class="f-dim"># writes final brief.md</span>'
+            ]
+          },
+          {
+            kicker: 'STRATEGY // STEP 03 · RUN ONE COMMAND',
+            title: 'Adversarial review before a single page is drafted.',
+            copy: 'The Skeptic flags unverified cost numbers and concurrency limits during the debate stage, so the Writer only synthesizes claims that survived scrutiny.',
+            lines: [
+              '<span class="f-gold">$</span> loam sage "Snowflake vs DuckDB for our analytics team"',
+              '<span class="f-dim">[researcher]</span> read 6 internal cost & schema docs',
+              '<span class="f-gold">[skeptic]</span> CHALLENGE: concurrency > 20 users not addressed',
+              '<span class="f-dim">[researcher]</span> added hybrid benchmark + exact cost table',
+              '<span class="f-ok">[debate] OUTLINE_LOCKED (Round 2)</span>',
+              '<span class="f-ok">[writer] wrote brief.md with citations & caveats</span>'
+            ]
+          },
+          {
+            kicker: 'STRATEGY // STEP 04 · BOARD-READY BRIEF',
+            title: 'Decision memo + transparent debate transcript.',
+            copy: 'Walk into the meeting with a crisp executive brief, explicit counterarguments, and the exact transcript showing how every recommendation was stress-tested.',
+            lines: [
+              '<span class="f-ok">Loam "sage" complete!</span>',
+              '  ✓ brief.md              <span class="f-dim">exec summary + cited findings</span>',
+              '  ✓ meeting_transcript.md <span class="f-dim">full Researcher <-> Skeptic debate</span>',
+              '  ✓ outline.md            <span class="f-dim">verified claim structure</span>',
+              '  ✓ trace.jsonl           <span class="f-dim">exact files read & model calls</span>'
+            ]
+          }
+        ],
+        engineering: [
+          {
+            kicker: 'ENGINEERING // STEP 01 · THE PROBLEM',
+            title: 'Single-model coding agents ship broken output.',
+            copy: 'Most coding agents edit files, compliment themselves ("Looks great!"), and stop — leaving behind failing tests or subtle security bugs the same model is blind to.',
+            lines: [
+              '<span class="f-dim">// Typical single-LLM coding run</span>',
+              '<span class="f-gold">$</span> agent "add rate limiting to /api/login"',
+              '<span class="f-dim">[llm]</span> edited api/limit.py',
+              '<span class="f-dim">[llm]</span> "All done! Looks clean and production-ready."',
+              '',
+              '<span class="f-err">✗ pytest: 2 FAILED (TypeError on missing IP header)</span>',
+              '<span class="f-err">✗ security: X-Forwarded-For spoofable bypass</span>'
+            ]
+          },
+          {
+            kicker: 'ENGINEERING // STEP 02 · CONFIGURE IN YAML',
+            title: 'Declare roles, gates & cross-model review.',
+            copy: 'Define your crew in 15 lines of YAML (or use built-in moss): a fast local model to code, a hard pytest gate, and a different model family for read-only security audit.',
+            lines: [
+              '<span class="f-dim"># Built-in preset: loam/presets/moss.yaml</span>',
+              'name: moss',
+              'stages:',
+              '  - id: implement',
+              '    type: single',
+              '    agent: coder        <span class="f-dim"># ollama/qwen2.5-coder:32b</span>',
+              '  - id: tests',
+              '    type: gate',
+              '    validator: shell',
+              '    command: "pytest"   <span class="f-gold"># fails -> loops back to coder!</span>',
+              '  - id: audit',
+              '    type: parallel_review',
+              '    agents: [reviewer, security]  <span class="f-dim"># read-only, 2 vendors</span>'
+            ]
+          },
+          {
+            kicker: 'ENGINEERING // STEP 03 · RUN ONE COMMAND',
+            title: 'Gates catch failures and loop automatically.',
+            copy: 'When pytest fails or a read-only auditor spots a vulnerability, the exact error output is routed straight back to the coder until tests and both auditors approve.',
+            lines: [
+              '<span class="f-gold">$</span> moss "add rate limiting" --test-cmd pytest',
+              '<span class="f-dim">[stage 1: implement]</span> edited api/limit.py, tests/test_limit.py',
+              '<span class="f-err">[gate: pytest] FAIL (1 failed: missing header)</span>',
+              '<span class="f-gold">[loop -> implement]</span> fixing root cause from pytest output...',
+              '<span class="f-ok">[gate: pytest] PASS — 14 passed in 0.36s</span>',
+              '<span class="f-ok">[reviewer | mistral-large-4] APPROVED</span>',
+              '<span class="f-ok">[security | deepseek-v3.2] APPROVED (0 issues)</span>'
+            ]
+          },
+          {
+            kicker: 'ENGINEERING // STEP 04 · VERIFIED DIFF',
+            title: 'Merge with receipts, not blind trust.',
+            copy: 'Every edit is workspace-sandboxed with colored diff previews, verified by your deterministic test suite, and logged to trace.jsonl.',
+            lines: [
+              '<span class="f-ok">Loam "moss" complete! (APPROVED)</span>',
+              '  ✓ git diff         <span class="f-dim">clean, minimal, sandboxed</span>',
+              '  ✓ pytest gate      <span class="f-dim">14/14 passing</span>',
+              '  ✓ security audit   <span class="f-dim">0 findings (cross-model)</span>',
+              '  ✓ trace.jsonl      <span class="f-dim">every turn & tool call logged</span>'
+            ]
+          }
+        ]
+      };
 
       const kickerEl = document.getElementById('walkKicker');
       const titleEl = document.getElementById('walkTitle');
@@ -1131,21 +1284,26 @@ stages:
       const statusEl = document.getElementById('walkStatus');
       const playBtn = document.getElementById('walkPlay');
       const tabs = Array.from(document.querySelectorAll('.walk-tab'));
+      const scenBtns = Array.from(document.querySelectorAll('.scen-btn'));
 
+      let activeScen = 'business';
       let idx = 0;
       let autoPlay = true;
       let elapsed = 0;
-      const DURATION = 6500;
+      const DURATION = 6800;
       let lineTimer = null;
 
+      function currentSlides() { return SCENARIOS[activeScen] || SCENARIOS.business; }
+
       function renderSlide(n) {
-        idx = (n + SLIDES.length) % SLIDES.length;
+        const slides = currentSlides();
+        idx = (n + slides.length) % slides.length;
         elapsed = 0;
-        const s = SLIDES[idx];
+        const s = slides[idx];
         kickerEl.textContent = s.kicker;
         titleEl.textContent = s.title;
         copyEl.textContent = s.copy;
-        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${SLIDES.length}`;
+        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${slides.length}`;
         tabs.forEach((t, i) => {
           t.classList.toggle('active', i === idx);
           t.querySelector('.walk-prog').style.width = i < idx ? '100%' : '0%';
@@ -1157,7 +1315,13 @@ stages:
           screenEl.innerHTML += (li === 0 ? '' : '\n') + s.lines[li];
           li++;
           if (li >= s.lines.length) { clearInterval(lineTimer); lineTimer = null; }
-        }, 120);
+        }, 115);
+      }
+
+      function selectScenario(key) {
+        activeScen = key;
+        scenBtns.forEach((b) => b.classList.toggle('active', b.dataset.scen === key));
+        renderSlide(0);
       }
 
       setInterval(() => {
@@ -1169,16 +1333,17 @@ stages:
         if (elapsed >= DURATION) renderSlide(idx + 1);
       }, 100);
 
+      scenBtns.forEach((b) => b.addEventListener('click', () => selectScenario(b.dataset.scen)));
       tabs.forEach((t, i) => t.addEventListener('click', () => renderSlide(i)));
       document.getElementById('walkPrev').addEventListener('click', () => renderSlide(idx - 1));
       document.getElementById('walkNext').addEventListener('click', () => renderSlide(idx + 1));
       playBtn.addEventListener('click', () => {
         autoPlay = !autoPlay;
         playBtn.textContent = autoPlay ? '❚❚ PAUSE' : '▶ PLAY';
-        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${SLIDES.length}`;
+        statusEl.textContent = (autoPlay ? 'AUTO-PLAY' : 'PAUSED') + ` · SLIDE ${idx + 1} OF ${currentSlides().length}`;
       });
 
-      renderSlide(0);
+      selectScenario('business');
     })();
 
     // Real Studio-Sampled Rhodes + Upright Bass + Mellotron Strings (MusyngKite SoundFont via soundfont-player)
