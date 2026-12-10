@@ -995,27 +995,50 @@ stages:
         const dry = ac.createGain();
         dry.gain.value = 0.88;
         const wet = ac.createGain();
-        wet.gain.value = 0.28;
+        wet.gain.value = 0.34;
         const room = createWarmRoom(ac);
         dry.connect(master);
         wet.connect(room.input);
         room.output.connect(master);
         master.connect(ac.destination);
 
-        const bus = ac.createGain();
-        bus.connect(dry);
-        bus.connect(wet);
+        // Classic Fender Rhodes Suitcase stereo autopan tremolo
+        const rhodesBus = ac.createGain();
+        if (ac.createStereoPanner) {
+          const panner = ac.createStereoPanner();
+          const lfo = ac.createOscillator();
+          const lfoDepth = ac.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.value = 3.6;
+          lfoDepth.gain.value = 0.42;
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(panner.pan);
+          lfo.start();
+          rhodesBus.connect(panner);
+          panner.connect(dry);
+          panner.connect(wet);
+        } else {
+          rhodesBus.connect(dry);
+          rhodesBus.connect(wet);
+        }
+
+        const stringBus = ac.createGain();
+        stringBus.connect(dry);
+        stringBus.connect(wet);
 
         const bassFilter = ac.createBiquadFilter();
         bassFilter.type = 'lowpass';
-        bassFilter.frequency.value = 380;
+        bassFilter.frequency.value = 420;
+        const bassVerbSend = ac.createGain();
+        bassVerbSend.gain.value = 0.14;
         bassFilter.connect(dry);
+        bassFilter.connect(bassVerbSend);
+        bassVerbSend.connect(room.input);
 
-        const opts = { soundfont: 'MusyngKite', destination: bus };
         [rhodes, bassInst, strings] = await Promise.all([
-          window.Soundfont.instrument(ac, 'electric_piano_1', opts),
+          window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
-          window.Soundfont.instrument(ac, 'string_ensemble_1', opts)
+          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus })
         ]);
         loading = false;
         return true;
@@ -1049,10 +1072,10 @@ stages:
           rhodes.play(chord.mel[3], now + beat * 3.66, { duration: beat * 0.78, gain: 0.44 });
         }
 
-        // Soft, warm upright bass sitting gently under the Rhodes
-        bassInst.play(chord.bass, now, { duration: beat * 1.9, gain: 0.36 });
-        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.28 });
-        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.26 });
+        // Warm upright bass bumped a hair with a touch of room verb
+        bassInst.play(chord.bass, now, { duration: beat * 1.9, gain: 0.50 });
+        bassInst.play(chord.bass + 7, now + beat * 2, { duration: beat * 0.9, gain: 0.40 });
+        bassInst.play(nextChord.bass + 1, now + beat * 3, { duration: beat * 0.9, gain: 0.38 });
 
         barIdx++;
         stepTimer = setTimeout(scheduleBar, barDur * 1000);
