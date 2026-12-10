@@ -43,32 +43,36 @@ This document is an honest engineering audit of **what Loam has today**, **where
 
 ---
 
-## 3. Prioritized TODOs (With "Why We Need It")
+## 3. Master Rank-Ordered Priority List (#1 Most Important → #12 Least)
 
-### P0 — High Impact, Small Effort (Do First)
-- [ ] **Fix memory truncation to keep newest entries + add `loam memory compact`**
-  * *Why:* Prevents silent loss of recent notes and stops memory files from turning into contradictory, token-burning clutter.
-- [ ] **Add request timeouts & cleaner error handling to `loam/mcp.py`**
-  * *Why:* Real external MCP servers (DBs, network APIs) hang or print startup noise; a hung `readline()` shouldn't freeze the whole crew.
-- [ ] **Add `--resume <run_dir>` to `loam/engine.py` & `loam/cli.py`**
-  * *Why:* Upstream LLM APIs flake mid-run. Resuming from the last completed artifact (`spec.md`, `model.json`, `index.html`) saves time and API spend—and lets you swap models mid-run.
-- [ ] **Track tokens, latency & estimated cost in `trace.jsonl` + display in `loam logs`**
-  * *Why:* Essential for comparing local open-weight models vs. cloud models and proving cross-model routing actually saves money.
+> **What to do BEFORE the big innovations:** Finish **#1–#5 (Phase 1)** first. They fix real bugs, prove Loam works end-to-end on real models, and lay the exact plumbing (`--resume` + token/cost tracking) that the Phase 2 innovations sit on top of.
 
-### P1 — Leveling Up Into a Pro Harness
-- [ ] **Structured memory entries (TTL, tags, provenance) + Top-K keyword/BM25 retrieval**
-  * *Why:* Enables selective forgetting (expiring stale notes), prevents stale-fact contradictions, and keeps prompts lean as memory scales.
-- [ ] **Behavioral eval suite (`evals/`)** — 3 memory evals (recall, override/forgetting, poisoning resistance) + 1 seeded-bug `nightshade` security eval
-  * *Why:* Moves from "it looks like it works" to measurable proof that memory and cross-model gates actually improve accuracy.
-- [ ] **Post-run background reflection (optional)** — after `run_end`, scan `trace.jsonl` / `review_notes.md` and propose 1–2 candidate lessons for the user to approve into `.loam/memory.md`
-  * *Why:* Bridges episodic logs → semantic memory safely without adding hot-path latency or risking silent memory poisoning.
-- [ ] **Live end-to-end smoke test of `moss`, `nightshade`, `aster`, and `foxglove` in `.venv`**
-  * *Why:* Catches real-world prompt, schema, and model-quirk bugs that mocked unit tests never see.
+### Phase 1 — Foundation First (Do Before Innovations)
+1. [ ] **Live end-to-end smoke test in `.venv` (`moss`, `nightshade`, `aster`, `foxglove`)**
+   * *Why:* Never build v2 features before running v1 on real tasks & real models—catches prompt, schema, and model-quirk bugs that mocked unit tests miss.
+2. [ ] **Fix backwards memory truncation in `loam/memory.py`**
+   * *Why:* Right now `combined[:8000]` keeps the *oldest* notes and drops the *newest* ones. Quick 10-line bugfix.
+3. [ ] **Add per-request timeouts & startup error handling in `loam/mcp.py`**
+   * *Why:* External MCP servers (Postgres, SQLite, Slack) can hang on `readline()`; a timeout prevents a stalled server from freezing the whole crew.
+4. [ ] **Add `--resume <run_dir>` per stage in `loam/engine.py` & `loam/cli.py`**
+   * *Why:* Saves you whenever an upstream API flakes mid-run—and is the exact prerequisite for `loam replay` (#8).
+5. [ ] **Track tokens, latency & estimated USD cost in `trace.jsonl` + display in `loam logs`**
+   * *Why:* Needed to compare local open-weight models vs. cloud models—and is the exact prerequisite for Proof-Carrying Receipts (#6) and Model Racing (#8).
 
-### P2 — Polish & Distribution
-- [ ] **Read-only SQL connector guardrails** (or documented `SELECT`-only MCP SQL starter template)
-  * *Why:* Business users connecting Postgres/Snowflake/SQLite need confidence an agent can never run `DROP`/`DELETE`/`UPDATE`.
-- [ ] **Add `LICENSE` (MIT) + terminal recording GIF in `README.md`**
-  * *Why:* Required for real open-source adoption.
-- [ ] **Optional 1995 retro visual touch on `docs/index.html`**
-  * *Why:* Finishes the WeatherStar 4000 site aesthetic.
+### Phase 2 — Signature Innovations (What Makes Loam Truly Unique)
+6. [ ] **Proof-Carrying Outputs / Verification Receipts (`receipt.json` + badge in `index.html` / PR summary)**
+   * *Why:* Stamps every output with input hash, reproducible script hash, `pytest`/`node --check` pass status, cross-model reviewer sign-off, and exact cost. *"Don't trust AI output—verify the receipt."*
+7. [ ] **Git-Native, Diffable Memory (TTL, provenance tags, `loam memory compact`, Top-K retrieval, and post-run proposed lessons)**
+   * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able.
+8. [ ] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
+   * *Why:* Freezes Stage 1–2 and races multiple models on Stage 3 from the exact same spec/data, scoring them on deterministic gates, speed, and cost.
+9. [ ] **Behavioral Eval Suite (`evals/`) + Two-Vendor Adversarial Review Benchmarks**
+   * *Why:* Measures real memory recall/override/forgetting accuracy and empirically quantifies how many bugs Model B catches that Model A missed.
+
+### Phase 3 — Polish & Distribution (Do Last)
+10. [ ] **Read-only SQL MCP starter guide (`SELECT`-only safety rails for Postgres/SQLite/DuckDB)**
+    * *Why:* Gives business/ops users a safe, copy-paste path to connect real databases without risking `DROP`/`DELETE`.
+11. [ ] **Add `LICENSE` (MIT) + 15-second terminal GIF in `README.md`**
+    * *Why:* Makes the GitHub repo immediately welcoming for outside contributors and stars.
+12. [ ] **Optional 1995 retro visual touch on `docs/index.html`**
+    * *Why:* Pure visual polish on the WeatherStar 4000 site once the core engine is rock-solid.
