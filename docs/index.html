@@ -1099,15 +1099,16 @@ stages:
       const SCENARIOS = {
         business: [
           {
-            kicker: 'BUSINESS // STEP 01 · THE PROBLEM',
-            title: 'Raw CSVs waste hours before a leadership review.',
-            copy: 'You have a messy 5,000-row customer churn, spend, or operations CSV due before a 2 PM meeting. Generic chatbots hallucinate totals, miss data traps, or spit out broken charts.',
+            kicker: 'BUSINESS // STEP 01 · THE QUESTION',
+            title: '"Where is our revenue leaking — and how do we maximize it?"',
+            copy: 'You have 4,820 rows of Q4 customer & invoice data before a 2 PM leadership review. You need real math on which pricing tiers, regions, and discounts are silently burning margin.',
             lines: [
-              '<span class="f-dim">// Typical Monday morning with raw ops data</span>',
-              '<span class="f-gold">FILE:</span> q4_vendor_spend.csv (4,820 rows · 19 cols)',
-              '<span class="f-err">✗ ChatGPT upload: guessed averages without running Python</span>',
-              '<span class="f-err">✗ BI tool: 4 hours of manual cleaning & dashboard wiring</span>',
-              '<span class="f-err">✗ Duplicate invoices & missing dates silently skew totals</span>'
+              '<span class="f-dim">// Real business question + raw CSV export</span>',
+              '<span class="f-gold">QUESTION:</span> "Which segments drive churn, and how do we maximize net revenue?"',
+              '<span class="f-gold">FILE:</span>     q4_revenue_cohort.csv (4,820 rows · 19 cols)',
+              '',
+              '<span class="f-err">✗ Generic chat upload: guessed totals without running Python</span>',
+              '<span class="f-err">✗ Manual BI cleanup: 4+ hours before anyone sees a chart</span>'
             ]
           },
           {
@@ -1132,11 +1133,11 @@ stages:
           {
             kicker: 'BUSINESS // STEP 03 · RUN ONE COMMAND',
             title: 'Real Python math + automated JS verification.',
-            copy: 'Loam inspects your CSV, locks the spec, runs real Python scripts (zero hallucinated math), embeds the JSON inline, and blocks broken JS before you ever open the browser.',
+            copy: 'Loam inspects your CSV, runs real Python scripts to isolate the highest-LTV cohorts and discount leaks, embeds the JSON inline, and blocks broken JS before you open it.',
             lines: [
-              '<span class="f-gold">$</span> loam aster q4_vendor_spend.csv -y',
-              '<span class="f-dim">[debate ]</span> PM <-> DS -> SPEC_LOCKED ("Vendor Spend Explorer")',
-              '<span class="f-dim">[analyze]</span> python3 analyze.py -> 100% real aggregates',
+              '<span class="f-gold">$</span> loam aster q4_revenue_cohort.csv "maximize net revenue" -y',
+              '<span class="f-dim">[debate ]</span> PM <-> DS -> SPEC_LOCKED ("Revenue & Margin Lab")',
+              '<span class="f-dim">[analyze]</span> found: 25%+ discount tier has 3.1x churn, -18% margin',
               '<span class="f-dim">[design ]</span> built standalone offline index.html',
               '<span class="f-ok">[gate: node --check] PASS — 0 syntax errors</span>',
               '<span class="f-ok">[qa reviewer] APPROVED</span>'
@@ -1145,11 +1146,11 @@ stages:
           {
             kicker: 'BUSINESS // STEP 04 · READY TO SHARE',
             title: 'Email one self-contained HTML file to the VP.',
-            copy: 'No server, no login, no BI license. Double-click index.html on any laptop — complete with interactive filters, methodology caveats, and a full audit trail.',
+            copy: 'No server, no login, no BI license. Double-click index.html on any laptop — interactive cohort filters, exact revenue-lift levers, methodology caveats, and a full audit trail.',
             lines: [
               '<span class="f-ok">Loam "aster" complete! (APPROVED)</span>',
-              '  ✓ index.html       <span class="f-dim">standalone interactive executive app</span>',
-              '  ✓ analysis.md      <span class="f-dim">written findings & data caveats</span>',
+              '  ✓ index.html       <span class="f-dim">interactive Revenue & Margin Lab</span>',
+              '  ✓ analysis.md      <span class="f-dim">top 3 revenue-lift levers + caveats</span>',
               '  ✓ analyze.py       <span class="f-dim">reproducible Python math</span>',
               '  ✓ trace.jsonl      <span class="f-dim">full audit trail of every step</span>'
             ]
@@ -1157,15 +1158,16 @@ stages:
         ],
         strategy: [
           {
-            kicker: 'STRATEGY // STEP 01 · THE PROBLEM',
-            title: 'Single-prompt memos are full of yes-man fluff.',
-            copy: 'Ask one LLM to write a competitive brief or vendor evaluation and it agrees with your premise, skips counterarguments, and invents confident-sounding claims.',
+            kicker: 'STRATEGY // STEP 01 · THE QUESTION',
+            title: '"Can we cut our $14k/mo data bill without breaking BI?"',
+            copy: 'Before a board or client meeting, one-shot LLM memos act like yes-men — agreeing with your premise, skipping counterarguments, and inventing confident-sounding ROI numbers.',
             lines: [
-              '<span class="f-dim">// Typical single-LLM strategy memo</span>',
-              '<span class="f-gold">$</span> llm "write a brief on migrating from Snowflake to DuckDB"',
-              '<span class="f-err">✗ Sycophantic: only argues one side</span>',
-              '<span class="f-err">✗ Missing citations to your actual internal docs</span>',
-              '<span class="f-err">✗ Zero stress-testing of migration risks or costs</span>'
+              '<span class="f-dim">// Real executive decision + internal cost docs</span>',
+              '<span class="f-gold">QUESTION:</span> "Should we move from Snowflake ($14k/mo) to DuckDB?"',
+              '',
+              '<span class="f-err">✗ Single-LLM memo: only argues one side</span>',
+              '<span class="f-err">✗ Skips concurrency bottlenecks & migration hours</span>',
+              '<span class="f-err">✗ Zero citations back to your actual billing docs</span>'
             ]
           },
           {
@@ -1190,14 +1192,14 @@ stages:
           {
             kicker: 'STRATEGY // STEP 03 · RUN ONE COMMAND',
             title: 'Adversarial review before a single page is drafted.',
-            copy: 'The Skeptic flags unverified cost numbers and concurrency limits during the debate stage, so the Writer only synthesizes claims that survived scrutiny.',
+            copy: 'The Skeptic flags concurrency limits and migration effort during the debate stage, so the Writer only synthesizes cost-saving claims that survived scrutiny.',
             lines: [
-              '<span class="f-gold">$</span> loam sage "Snowflake vs DuckDB for our analytics team"',
-              '<span class="f-dim">[researcher]</span> read 6 internal cost & schema docs',
-              '<span class="f-gold">[skeptic]</span> CHALLENGE: concurrency > 20 users not addressed',
-              '<span class="f-dim">[researcher]</span> added hybrid benchmark + exact cost table',
+              '<span class="f-gold">$</span> loam sage "Can we cut our $14k/mo Snowflake bill with DuckDB?"',
+              '<span class="f-dim">[researcher]</span> read 6 internal billing & query-log docs',
+              '<span class="f-gold">[skeptic]</span> CHALLENGE: >20 concurrent BI users need a serving layer',
+              '<span class="f-dim">[researcher]</span> modeled hybrid tier: cuts bill to $4.2k/mo (-70%)',
               '<span class="f-ok">[debate] OUTLINE_LOCKED (Round 2)</span>',
-              '<span class="f-ok">[writer] wrote brief.md with citations & caveats</span>'
+              '<span class="f-ok">[writer] wrote brief.md with citations & risk matrix</span>'
             ]
           },
           {
@@ -1206,7 +1208,7 @@ stages:
             copy: 'Walk into the meeting with a crisp executive brief, explicit counterarguments, and the exact transcript showing how every recommendation was stress-tested.',
             lines: [
               '<span class="f-ok">Loam "sage" complete!</span>',
-              '  ✓ brief.md              <span class="f-dim">exec summary + cited findings</span>',
+              '  ✓ brief.md              <span class="f-dim">exec summary + $9.8k/mo savings plan</span>',
               '  ✓ meeting_transcript.md <span class="f-dim">full Researcher <-> Skeptic debate</span>',
               '  ✓ outline.md            <span class="f-dim">verified claim structure</span>',
               '  ✓ trace.jsonl           <span class="f-dim">exact files read & model calls</span>'
@@ -1215,14 +1217,13 @@ stages:
         ],
         engineering: [
           {
-            kicker: 'ENGINEERING // STEP 01 · THE PROBLEM',
-            title: 'Single-model coding agents ship broken output.',
+            kicker: 'ENGINEERING // STEP 01 · THE QUESTION',
+            title: '"Add login rate limiting — without shipping a bypass."',
             copy: 'Most coding agents edit files, compliment themselves ("Looks great!"), and stop — leaving behind failing tests or subtle security bugs the same model is blind to.',
             lines: [
               '<span class="f-dim">// Typical single-LLM coding run</span>',
-              '<span class="f-gold">$</span> agent "add rate limiting to /api/login"',
-              '<span class="f-dim">[llm]</span> edited api/limit.py',
-              '<span class="f-dim">[llm]</span> "All done! Looks clean and production-ready."',
+              '<span class="f-gold">TASK:</span> "Add per-IP rate limiting to /api/login + unit tests"',
+              '<span class="f-dim">[llm]</span> edited api/limit.py — "Production-ready!"',
               '',
               '<span class="f-err">✗ pytest: 2 FAILED (TypeError on missing IP header)</span>',
               '<span class="f-err">✗ security: X-Forwarded-For spoofable bypass</span>'
