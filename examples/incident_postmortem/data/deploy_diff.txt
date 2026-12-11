@@ -1,0 +1,14 @@
+diff --git a/checkout/service.py b/checkout/service.py
+index 4a8d001..9f3c1a2 100644
+--- a/checkout/service.py
++++ b/checkout/service.py
+@@ -42,8 +42,10 @@ def process_checkout(order_id: str, user_id: str):
+     with db.transaction() as tx:
+         order = tx.get_order(order_id)
+-        # Fraud check previously ran outside the DB transaction with a 1.5s timeout
++        # Moved fraud check inside DB transaction to simplify rollback;
++        # switched to default HTTP client (no timeout, 5 retries with linear backoff)
++        fraud_score = fraud_client.score(order)
++        if fraud_score > 0.85:
++            raise FraudBlockedError(order_id)
+         tx.mark_paid(order_id)

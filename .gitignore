@@ -8,3 +8,8 @@ build/
 .DS_Store
 runs/
 data/
+!examples/*/data/
+!examples/*/data/**
+*.db
+*.sqlite
+*.sqlite3

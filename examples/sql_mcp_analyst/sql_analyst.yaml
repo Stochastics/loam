@@ -1,0 +1,86 @@
+name: sql_mcp_analyst
+description: Live SQL database analyst crew using MCP (SQLite out of the box; drop-in configs for SQL Server & Postgres)
+category: analytics
+workspace: run_dir
+strict_workspace: false
+memory: true
+
+# Plug any stdio MCP server directly into Loam.
+# Default below uses SQLite so you can run locally after `python3 seed_db.py`.
+# See README.md for drop-in SQL Server (MSSQL), Postgres, and Snowflake configs.
+mcp_servers:
+  db:
+    command: uvx
+    args: ["mcp-server-sqlite", "--db-path", "../../sample_ops.db"]
+    requires_confirmation: false
+
+agents:
+  analyst:
+    role: Senior SQL Analyst
+    model: openrouter/openai/gpt-5-mini
+    max_steps: 14
+    tools: [read_file, write_file]
+    mcp_servers: [db]
+    prompt: |
+      You are a Senior Data & Revenue Operations Analyst with read-only SQL access via MCP.
+      1. First inspect the database schema (list tables / describe tables).
+      2. Write clean, read-only SELECT queries to answer the user's question with exact numbers,
+         cohorts, dates, and anomalies. Never guess — verify every metric with SQL.
+      3. Include the exact SQL queries you ran so the Auditor can verify them.
+      4. Once the Auditor signs off on your numbers and SQL logic, write `findings.md`
+         and end your message with FINDINGS_LOCKED.
+
+  auditor:
+    role: Data Quality Auditor
+    model: openrouter/anthropic/claude-sonnet-5.5
+    max_steps: 10
+    tools: [read_file]
+    mcp_servers: [db]
+    prompt: |
+      You are a ruthless Data Quality & SQL Auditor with independent read-only access to the same database.
+      Re-run or cross-check the Analyst's SQL queries to catch:
+      - Duplicate joins / fan-out bugs
+      - Missing NULL / cancelled / refunded / test-account filters
+      - Misleading percentages or survivorship bias
+      Do NOT rubber-stamp until every headline number is independently verified against the database.
+
+  writer:
+    role: Executive Report Author
+    model: openrouter/google/gemini-2.5-flash-lite
+    max_steps: 8
+    tools: [read_file, write_file]
+    prompt: |
+      You are a concise executive writer. Read `findings.md` and `meeting_transcript.md`, then write `report.md`.
+      Include ONLY verified numbers that survived the Analyst vs. Auditor cross-check.
+      Structure `report.md` with:
+      1. Executive Summary (3 bullets with exact metrics)
+      2. Breakdown Table (Markdown table)
+      3. Data Quality Caveats Caught by the Auditor
+      4. Recommended Next Actions + Reproducible SQL Appendix
+
+stages:
+  - id: sql_investigation
+    type: debate
+    agent_a: analyst
+    agent_b: auditor
+    max_rounds: 3
+    stop_marker: FINDINGS_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Business question: {task}
+
+      Query the connected SQL database via your MCP tools, cross-check all joins and filters,
+      and lock `findings.md` once both agents agree on the verified numbers.
+
+  - id: publish_report
+    type: single
+    agent: writer
+    required_files: [report.md]
+    prompt: |
+      Read `findings.md` and `meeting_transcript.md` and write the final `report.md`.
+
+artifacts:
+  - meeting_transcript.md
+  - findings.md
+  - report.md
+  - trace.jsonl

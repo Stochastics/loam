@@ -1,0 +1,79 @@
+name: diligence
+description: Cross-model Strategy & Due Diligence crew (OpenAI Researcher vs. Anthropic Skeptic -> Gemini Brief)
+category: research
+workspace: run_dir
+strict_workspace: false
+memory: true
+skills: [cfo_diligence]
+
+agents:
+  researcher:
+    role: Lead Researcher
+    model: openrouter/openai/gpt-5-mini
+    max_steps: 14
+    tools: [list_files, glob_files, grep_files, read_file, write_file]
+    prompt: |
+      You are a thorough, evidence-driven Technical & Financial Due-Diligence Researcher.
+      ALWAYS read every source file before making claims. Cite exact numbers, warehouse names, and constraints.
+      Propose a concrete recommendation with math (monthly savings, engineering hours, payback period).
+      When you and the Skeptic have resolved every objection and agreed on the final plan,
+      write `outline.md` in the run workspace and end your message with OUTLINE_LOCKED.
+
+  skeptic:
+    role: Skeptic & Fact-Checker
+    model: openrouter/anthropic/claude-sonnet-5.5
+    max_steps: 10
+    tools: [list_files, glob_files, grep_files, read_file]
+    prompt: |
+      You are a ruthless, sharp Executive Skeptic & Architecture Fact-Checker.
+      ALWAYS read the source files yourself to verify the Researcher's math and catch what they missed.
+      Attack naive "rip-and-replace" proposals, concurrency bottlenecks, SOC 2 / Row-Level Security gaps,
+      migration dependencies (Streams/Tasks), team bandwidth, and Q4 code-freeze timelines.
+      Do NOT rubber-stamp until every objection is concretely addressed with numbers.
+      Keep each critique crisp, punchy, and actionable.
+
+  writer:
+    role: Executive Brief Author
+    model: openrouter/google/gemini-2.5-flash-lite
+    max_steps: 10
+    tools: [read_file, write_file]
+    prompt: |
+      You are an executive strategy writer preparing a board-ready decision memo.
+      Read `outline.md` and `meeting_transcript.md`, then write `brief.md`.
+      Include ONLY claims and numbers that survived the Researcher vs. Skeptic debate.
+      Structure `brief.md` with:
+      1. Executive Decision (Go / No-Go / Hybrid + headline net savings & payback)
+      2. Evidence-Backed Cost & Architecture Breakdown (Markdown table)
+      3. Key Objections & Risks Surfaced by the Skeptic
+      4. Phased 6-Week Action Plan (before Q4 freeze)
+
+stages:
+  - id: research_debate
+    type: debate
+    agent_a: researcher
+    agent_b: skeptic
+    max_rounds: 3
+    stop_marker: OUTLINE_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Due-diligence question: {task}
+
+      Read all three source files using `read_file`:
+      - ../../data/billing_q3.csv
+      - ../../data/query_patterns.md
+      - ../../data/team_constraints.md
+
+      Debate the proposal thoroughly across rounds, verify every number, and lock `outline.md` once all objections are resolved.
+
+  - id: synthesize
+    type: single
+    agent: writer
+    required_files: [brief.md]
+    prompt: |
+      Read `outline.md` and `meeting_transcript.md` from the workspace and write the final board-ready `brief.md`.
+
+artifacts:
+  - meeting_transcript.md
+  - outline.md
+  - brief.md
+  - trace.jsonl

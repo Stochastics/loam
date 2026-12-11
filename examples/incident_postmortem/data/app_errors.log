@@ -1,0 +1,7 @@
+2026-12-08T14:10:02Z INFO  deploy-bot  Deployed checkout-api@v2.14.0 (sha 9f3c1a2) to us-east-1
+2026-12-08T14:12:18Z WARN  checkout-api fraud-client request slow (2410ms) — retrying (attempt 1/5)
+2026-12-08T14:13:05Z ERROR checkout-api psycopg2.pool.PoolError: connection pool exhausted (max=20, waiting=148)
+2026-12-08T14:14:41Z ERROR checkout-api HTTP 503 POST /v1/checkout (db_pool_timeout=30000ms)
+2026-12-08T14:19:10Z WARN  pagerduty   Alert fired: checkout-api 5xx rate > 5% (5m window)
+2026-12-08T14:27:00Z INFO  oncall-sre  Rolled back checkout-api to v2.13.9 (sha 4a8d001)
+2026-12-08T14:29:15Z INFO  checkout-api Pool active connections returned to 6/20; 5xx rate < 0.1%

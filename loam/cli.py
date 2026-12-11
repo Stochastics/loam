@@ -647,13 +647,21 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     model = resolve_default_model(args.model, workflow.default_model)
+    all_agents_have_models = bool(workflow.agents) and all(
+        bool(model_overrides.get(aid) or acfg.model)
+        for aid, acfg in workflow.agents.items()
+    )
     if not model:
-        print(
-            "Error: no model specified. Pass --model (e.g. --model openrouter/openai/gpt-5-mini) "
-            "or set LOAM_MODEL / LITELLM_MODEL.",
-            file=sys.stderr,
-        )
-        return 2
+        if all_agents_have_models:
+            first_aid, first_acfg = next(iter(workflow.agents.items()))
+            model = model_overrides.get(first_aid) or first_acfg.model or ""
+        else:
+            print(
+                "Error: no model specified. Pass --model (e.g. --model openrouter/openai/gpt-5-mini) "
+                "or set LOAM_MODEL / LITELLM_MODEL.",
+                file=sys.stderr,
+            )
+            return 2
 
     input_path = args.input
     task_parts: list[str] = []

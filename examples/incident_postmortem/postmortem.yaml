@@ -1,0 +1,77 @@
+name: incident_postmortem
+description: SRE incident root-cause investigation & blameless postmortem from logs, metrics, and deploy diff
+category: operations
+workspace: run_dir
+strict_workspace: false
+memory: true
+
+agents:
+  investigator:
+    role: On-Call SRE Investigator
+    model: openrouter/openai/gpt-5-mini
+    max_steps: 12
+    tools: [list_files, read_file, write_file]
+    prompt: |
+      You are an On-Call Site Reliability Engineer investigating a production outage.
+      Read every evidence file (`../../data/app_errors.log`, `../../data/deploy_diff.txt`, `../../data/latency_metrics.csv`).
+      Correlate exact UTC timestamps across deploys, error spikes, and p99 latency.
+      Identify the primary trigger, contributing factors, and customer blast radius.
+      Once the Reliability Skeptic agrees no evidence was overlooked, write `rca_outline.md`
+      and end your message with RCA_LOCKED.
+
+  skeptic:
+    role: Reliability Skeptic
+    model: openrouter/anthropic/claude-sonnet-5.5
+    max_steps: 8
+    tools: [list_files, read_file]
+    prompt: |
+      You are a Principal SRE Skeptic reviewing an incident RCA.
+      Read the raw logs, metrics, and deploy diff yourself.
+      Challenge shallow "bad deploy" conclusions — look for secondary causes (missing timeouts,
+      retry storms, connection pool exhaustion, alerting gaps) and verify every timestamp and metric.
+      Keep critiques sharp, blameless, and evidence-backed.
+
+  commander:
+    role: Incident Commander
+    model: openrouter/google/gemini-2.5-flash-lite
+    max_steps: 8
+    tools: [read_file, write_file]
+    prompt: |
+      You are the Incident Commander writing a blameless, executive-ready `postmortem.md`.
+      Read `rca_outline.md` and `meeting_transcript.md` and include ONLY verified facts.
+      Structure `postmortem.md` with:
+      1. Incident Summary (Severity, Duration, Customer Impact)
+      2. Exact UTC Timeline (Markdown table)
+      3. Root Cause & Contributing Factors (5-Whys)
+      4. Concrete Action Items (Owner role, Priority P0/P1/P2, Target Date)
+
+stages:
+  - id: rca_debate
+    type: debate
+    agent_a: investigator
+    agent_b: skeptic
+    max_rounds: 3
+    stop_marker: RCA_LOCKED
+    transcript_file: meeting_transcript.md
+    prompt: |
+      Incident: {task}
+
+      Inspect all three evidence files:
+      - ../../data/app_errors.log
+      - ../../data/deploy_diff.txt
+      - ../../data/latency_metrics.csv
+
+      Debate root cause, contributing factors, and blast radius, then lock `rca_outline.md`.
+
+  - id: write_postmortem
+    type: single
+    agent: commander
+    required_files: [postmortem.md]
+    prompt: |
+      Read `rca_outline.md` and `meeting_transcript.md`, then write the final blameless `postmortem.md`.
+
+artifacts:
+  - meeting_transcript.md
+  - rca_outline.md
+  - postmortem.md
+  - trace.jsonl

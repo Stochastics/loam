@@ -1,0 +1,81 @@
+name: code_review_gate
+description: Autonomous bugfix + deterministic unittest gate + parallel Security & Architecture PR review
+category: engineering
+workspace: run_dir
+strict_workspace: false
+memory: true
+
+agents:
+  coder:
+    role: Staff Software Engineer
+    model: openrouter/openai/gpt-5-mini
+    max_steps: 14
+    tools: [list_files, read_file, write_file, edit_file, run_command]
+    prompt: |
+      You are a Staff Software Engineer fixing a production billing module.
+      First copy `../../data/billing.py` and `../../data/test_billing.py` into the run workspace
+      (using read_file + write_file), then fix every bug and edge case cleanly.
+      Follow all team rules in `.loam/memory.md`.
+
+  security:
+    role: Security Auditor
+    model: openrouter/anthropic/claude-sonnet-5.5
+    max_steps: 8
+    tools: [list_files, read_file]
+    prompt: |
+      You are a paranoid Application Security Auditor.
+      Audit `billing.py` and `test_billing.py` in the workspace for:
+      - Negative/zero quantity or price abuse (credit-generation exploits)
+      - Discount/coupon bounds (>100% or negative discounts)
+      - Type coercion / injection / unhandled exception leaks
+      If clean and secure, end your reply with APPROVED. Otherwise list exact required fixes.
+
+  reviewer:
+    role: Architecture Reviewer
+    model: openrouter/google/gemini-2.5-flash-lite
+    max_steps: 8
+    tools: [list_files, read_file]
+    prompt: |
+      You are a pragmatic Staff Architecture Reviewer.
+      Audit `billing.py` and `test_billing.py` for:
+      - Exact decimal/integer-cents money math (no binary float drift)
+      - Clean, readable code with type hints and clear error messages
+      - Thorough unit tests covering edge cases
+      If clean and ready to merge, end your reply with APPROVED. Otherwise list exact fixes.
+
+stages:
+  - id: implement_fix
+    type: single
+    agent: coder
+    required_files: [billing.py, test_billing.py]
+    prompt: |
+      Task: {task}
+
+      Read `../../data/billing.py` and `../../data/test_billing.py`, write fixed versions
+      to `billing.py` and `test_billing.py` in the workspace, and run `python3 -m unittest -v test_billing.py` to verify.
+
+  - id: test_gate
+    type: gate
+    validator: shell
+    command: "python3 -m unittest -v test_billing.py"
+    on_fail:
+      loop_to: implement_fix
+      max_retries: 2
+
+  - id: pr_review
+    type: parallel_review
+    agents: [security, reviewer]
+    fixer_agent: coder
+    approve_marker: APPROVED
+    max_rounds: 2
+    notes_file: review_notes.md
+    prompt: |
+      Audit `billing.py` and `test_billing.py` in the workspace.
+      Verify all security invariants, money-math precision, and test coverage.
+      End with APPROVED if merge-ready, or list concrete blocking fixes.
+
+artifacts:
+  - billing.py
+  - test_billing.py
+  - review_notes.md
+  - trace.jsonl
