@@ -1353,7 +1353,7 @@ stages:
       selectScenario(initialScen);
     })();
 
-    // Real Studio-Sampled Phaser Rhodes + Mellotron Tape Flute + Upright Bass + Strings (MusyngKite SoundFont)
+    // Real Studio-Sampled Phaser Rhodes (CH1) + Vibraphone/Fretless/Warm Analog Pad/Glassy Bell Lead (CH2) (MusyngKite SoundFont)
     (function initWeatherJazz() {
       const btn = document.getElementById('jazzBtn');
       const grooveBtn = document.getElementById('grooveBtn');
@@ -1372,7 +1372,7 @@ stages:
         { name: 'Abmaj9#11',  bass: 44, notes: [55, 58, 60, 62, 67], mel: [74, 72, 70, 67] }
       ];
 
-      // CH2: 12-bar Ethereal Lydian Fusion with lyrical Mellotron Tape Flute (varying phrases, rests & long holds)
+      // CH2: 12-bar Ethereal Lydian Fusion with Glassy Bell Lead & Warm Analog Pad (varying phrases, rests & long holds)
       const GROOVE_LYDIAN = [
         { name: 'Dm11',      bass: 38, notes: [53, 57, 60, 64, 67], mel: [{ n: 76, at: 0.5, dur: 1.4, vel: 0.52 }, { n: 79, at: 2.0, dur: 0.8, vel: 0.48 }, { n: 74, at: 3.0, dur: 1.0, vel: 0.44 }] },
         { name: 'G7alt',     bass: 43, notes: [53, 59, 63, 68, 70], mel: [{ n: 75, at: 0.75, dur: 0.9, vel: 0.50 }, { n: 73, at: 1.75, dur: 0.65, vel: 0.46 }, { n: 70, at: 2.5, dur: 1.35, vel: 0.50 }] },
@@ -1393,9 +1393,12 @@ stages:
 
       let ac = null;
       let rhodes = null;
-      let fluteLead = null;
+      let vibes = null;
+      let bellLead = null;
       let bassInst = null;
+      let fretlessBass = null;
       let strings = null;
+      let warmPad = null;
       let drumBus = null;
       let loading = false;
       let playing = false;
@@ -1423,7 +1426,7 @@ stages:
       }
 
       async function loadInstruments() {
-        if (rhodes && fluteLead && bassInst && strings) return true;
+        if (rhodes && vibes && bellLead && bassInst && fretlessBass && strings && warmPad) return true;
         if (!window.Soundfont) {
           readout.textContent = 'OFFLINE (NO CDN)';
           return false;
@@ -1486,33 +1489,33 @@ stages:
           rhodesOut.connect(wet);
         }
 
-        // Warm Mellotron Tape Flute bus (vintage lowpass + lush room verb + soft analog tape echo)
-        const fluteBus = ac.createGain();
-        fluteBus.gain.value = 0.96;
-        const fluteTone = ac.createBiquadFilter();
-        fluteTone.type = 'lowpass';
-        fluteTone.frequency.value = 3400; // warm tape-rolled highs
-        fluteBus.connect(fluteTone);
+        // Glassy Crystal Bell Lead bus (shimmering highs + lush room verb + soft analog tape echo)
+        const bellBus = ac.createGain();
+        bellBus.gain.value = 0.88;
+        const bellTone = ac.createBiquadFilter();
+        bellTone.type = 'lowpass';
+        bellTone.frequency.value = 5200; // crisp glassy chime without piercing highs
+        bellBus.connect(bellTone);
 
-        const fluteDry = ac.createGain();
-        fluteDry.gain.value = 0.84;
-        const fluteWet = ac.createGain();
-        fluteWet.gain.value = 0.62;
+        const bellDry = ac.createGain();
+        bellDry.gain.value = 0.82;
+        const bellWet = ac.createGain();
+        bellWet.gain.value = 0.65;
         const echoDelay = ac.createDelay(1.0);
         echoDelay.delayTime.value = 0.34;
         const echoFb = ac.createGain();
-        echoFb.gain.value = 0.26;
+        echoFb.gain.value = 0.28;
         const echoLp = ac.createBiquadFilter();
         echoLp.type = 'lowpass';
-        echoLp.frequency.value = 1900;
+        echoLp.frequency.value = 2600;
         const echoMix = ac.createGain();
-        echoMix.gain.value = 0.24;
+        echoMix.gain.value = 0.26;
 
-        fluteTone.connect(fluteDry);
-        fluteDry.connect(dry);
-        fluteTone.connect(fluteWet);
-        fluteWet.connect(room.input);
-        fluteTone.connect(echoDelay);
+        bellTone.connect(bellDry);
+        bellDry.connect(dry);
+        bellTone.connect(bellWet);
+        bellWet.connect(room.input);
+        bellTone.connect(echoDelay);
         echoDelay.connect(echoLp);
         echoLp.connect(echoFb);
         echoFb.connect(echoDelay);
@@ -1523,6 +1526,56 @@ stages:
         const stringBus = ac.createGain();
         stringBus.connect(dry);
         stringBus.connect(wet);
+
+        // Glassy Motor-On Vibraphone bus for CH2: LYDIAN (gentle tremolo + airy room verb)
+        const vibesBus = ac.createGain();
+        const vibesTone = ac.createBiquadFilter();
+        vibesTone.type = 'lowpass';
+        vibesTone.frequency.value = 4800;
+        const vibesTrem = ac.createGain();
+        vibesTrem.gain.value = 0.88;
+        const vibesLfo = ac.createOscillator();
+        const vibesLfoDepth = ac.createGain();
+        vibesLfo.type = 'sine';
+        vibesLfo.frequency.value = 4.6;
+        vibesLfoDepth.gain.value = 0.12;
+        vibesLfo.connect(vibesLfoDepth);
+        vibesLfoDepth.connect(vibesTrem.gain);
+        vibesLfo.start();
+        const vibesDry = ac.createGain();
+        vibesDry.gain.value = 0.84;
+        const vibesWet = ac.createGain();
+        vibesWet.gain.value = 0.52;
+        vibesBus.connect(vibesTone);
+        vibesTone.connect(vibesTrem);
+        vibesTrem.connect(vibesDry);
+        vibesDry.connect(dry);
+        vibesTrem.connect(vibesWet);
+        vibesWet.connect(room.input);
+
+        // Warm Analog Pad bus for CH2: LYDIAN (slow analog filter sweep + lush room verb)
+        const padBus = ac.createGain();
+        const padTone = ac.createBiquadFilter();
+        padTone.type = 'lowpass';
+        padTone.frequency.value = 1800;
+        padTone.Q.value = 0.9;
+        const padLfo = ac.createOscillator();
+        const padLfoDepth = ac.createGain();
+        padLfo.type = 'sine';
+        padLfo.frequency.value = 0.18; // slow breathing analog synth filter sweep
+        padLfoDepth.gain.value = 520;
+        padLfo.connect(padLfoDepth);
+        padLfoDepth.connect(padTone.frequency);
+        padLfo.start();
+        const padDry = ac.createGain();
+        padDry.gain.value = 0.72;
+        const padWet = ac.createGain();
+        padWet.gain.value = 0.54;
+        padBus.connect(padTone);
+        padTone.connect(padDry);
+        padDry.connect(dry);
+        padTone.connect(padWet);
+        padWet.connect(room.input);
 
         // Drum bus (DnB breakbeat on CH1, chill brushed fusion pocket on CH2)
         drumBus = ac.createGain();
@@ -1542,11 +1595,24 @@ stages:
         bassFilter.connect(bassVerbSend);
         bassVerbSend.connect(room.input);
 
-        [rhodes, fluteLead, bassInst, strings] = await Promise.all([
+        // Singing Fretless Bass bus for CH2: LYDIAN (warmer midrange than upright)
+        const fretlessFilter = ac.createBiquadFilter();
+        fretlessFilter.type = 'lowpass';
+        fretlessFilter.frequency.value = 780;
+        const fretlessVerbSend = ac.createGain();
+        fretlessVerbSend.gain.value = 0.18;
+        fretlessFilter.connect(dry);
+        fretlessFilter.connect(fretlessVerbSend);
+        fretlessVerbSend.connect(room.input);
+
+        [rhodes, vibes, bellLead, bassInst, fretlessBass, strings, warmPad] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
-          window.Soundfont.instrument(ac, 'flute', { soundfont: 'MusyngKite', destination: fluteBus }),
+          window.Soundfont.instrument(ac, 'vibraphone', { soundfont: 'MusyngKite', destination: vibesBus }),
+          window.Soundfont.instrument(ac, 'fx_3_crystal', { soundfont: 'MusyngKite', destination: bellBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
-          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus })
+          window.Soundfont.instrument(ac, 'fretless_bass', { soundfont: 'MusyngKite', destination: fretlessFilter }),
+          window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus }),
+          window.Soundfont.instrument(ac, 'pad_2_warm', { soundfont: 'MusyngKite', destination: padBus })
         ]);
         loading = false;
         return true;
@@ -1707,22 +1773,35 @@ stages:
         const label = chord.name + drumTag;
         setTimeout(() => { if (playing) readout.textContent = label; }, uiDelay);
 
-        // Straight 16th-grid Phaser Rhodes comp (beat 0 and beat 2.5)
-        chord.notes.forEach((n, i) => {
-          rhodes.play(n, barStart + i * 0.016, { duration: beat * 2.4, gain: 0.70 });
-          rhodes.play(n, barStart + beat * 2.5 + i * 0.014, { duration: beat * 1.45, gain: 0.44 });
-        });
+        // Comping: Glassy Vibraphone on CH2, Phaser Rhodes on CH1
+        if (activeGroove === 'lydian' && vibes) {
+          chord.notes.forEach((n, i) => {
+            vibes.play(n, barStart + i * 0.024, { duration: beat * 2.5, gain: 0.58 });
+            vibes.play(n, barStart + beat * 2.5 + i * 0.020, { duration: beat * 1.5, gain: 0.38 });
+          });
+        } else {
+          chord.notes.forEach((n, i) => {
+            rhodes.play(n, barStart + i * 0.016, { duration: beat * 2.4, gain: 0.70 });
+            rhodes.play(n, barStart + beat * 2.5 + i * 0.014, { duration: beat * 1.45, gain: 0.44 });
+          });
+        }
 
-        // Subtle Mellotron-style tape strings swelling behind upper extensions
-        chord.notes.slice(1, 4).forEach((n) => {
-          strings.play(n + 12, barStart + 0.04, { duration: barDur * 0.94, gain: 0.15 });
-        });
+        // Pad/Strings: Lush Warm Analog Pad on CH2, Mellotron-style tape strings on CH1
+        if (activeGroove === 'lydian' && warmPad) {
+          chord.notes.forEach((n) => {
+            warmPad.play(n, barStart + 0.03, { duration: barDur * 0.98, gain: 0.24 });
+          });
+        } else {
+          chord.notes.slice(1, 4).forEach((n) => {
+            strings.play(n + 12, barStart + 0.04, { duration: barDur * 0.94, gain: 0.15 });
+          });
+        }
 
-        // Lead line: Rhodes motif on CH1, lyrical 12-bar Mellotron Tape Flute on CH2!
+        // Lead line: Rhodes motif on CH1, Glassy Crystal Bell lead on CH2!
         if (chord.mel) {
-          if (activeGroove === 'lydian' && fluteLead) {
+          if (activeGroove === 'lydian' && bellLead) {
             chord.mel.forEach((ev) => {
-              fluteLead.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel });
+              bellLead.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel * 0.92 });
             });
           } else {
             rhodes.play(chord.mel[0], barStart + beat * 0.75, { duration: beat * 0.72, gain: 0.50 });
@@ -1732,10 +1811,16 @@ stages:
           }
         }
 
-        // Warm upright bass locked on beats 0, 2.0, 3.0
-        bassInst.play(chord.bass, barStart, { duration: beat * 1.9, gain: 0.50 });
-        bassInst.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 0.95, gain: 0.40 });
-        bassInst.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.95, gain: 0.38 });
+        // Bass: Singing Fretless Bass on CH2, warm Upright Bass on CH1
+        if (activeGroove === 'lydian' && fretlessBass) {
+          fretlessBass.play(chord.bass, barStart, { duration: beat * 1.95, gain: 0.48 });
+          fretlessBass.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 1.0, gain: 0.38 });
+          fretlessBass.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.98, gain: 0.36 });
+        } else {
+          bassInst.play(chord.bass, barStart, { duration: beat * 1.9, gain: 0.50 });
+          bassInst.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 0.95, gain: 0.40 });
+          bassInst.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.95, gain: 0.38 });
+        }
 
         // Drums: chill brushed fusion pocket on CH2; 187.5 BPM jungle breakbeat on CH1 (after Round 1)
         if (activeGroove === 'lydian') {
@@ -1816,9 +1901,12 @@ stages:
         if (stepTimer) clearTimeout(stepTimer);
         stepTimer = null;
         if (rhodes) rhodes.stop();
-        if (fluteLead) fluteLead.stop();
+        if (vibes) vibes.stop();
+        if (bellLead) bellLead.stop();
         if (bassInst) bassInst.stop();
+        if (fretlessBass) fretlessBass.stop();
         if (strings) strings.stop();
+        if (warmPad) warmPad.stop();
         barIdx = 0;
         btn.classList.remove('playing');
         btn.textContent = '♪ 8s JAZZ: OFF';
