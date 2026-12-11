@@ -1530,7 +1530,13 @@ stages:
         }
       ];
 
-      let activeGroove = 'lydian';
+      const GROOVE_ORDER = ['alt', 'lydian', 'fusion'];
+      const GROOVE_LABELS = { alt: 'CH1: DOPPLER DRIFT', lydian: 'CH2: CLOUD COVER', fusion: 'CH3: JET STREAM' };
+      let activeGroove = GROOVE_ORDER[Math.floor(Math.random() * GROOVE_ORDER.length)];
+      if (grooveBtn) {
+        grooveBtn.textContent = GROOVE_LABELS[activeGroove];
+        grooveBtn.classList.add('playing');
+      }
       function getProgression() {
         if (activeGroove === 'lydian') return GROOVE_LYDIAN;
         if (activeGroove === 'fusion') return GROOVE_FUSION;
@@ -2146,21 +2152,18 @@ stages:
         }
       });
 
-      // Preload & auto-start CH2: LYDIAN on page load (starts immediately if allowed, or on first click/key)
+      // Preload & auto-start a random channel on page load (starts immediately if allowed, or on first click/key)
       armGestureAutoStart();
       window.addEventListener('load', () => {
         if (!userStopped && !playing) startJazz(true);
       });
-
-      const GROOVE_ORDER = ['lydian', 'fusion', 'alt'];
-      const GROOVE_LABELS = { lydian: 'CH2: CLOUD COVER', fusion: 'CH3: JET STREAM', alt: 'CH1: DOPPLER DRIFT' };
 
       if (grooveBtn) {
         grooveBtn.addEventListener('click', () => {
           const nextIdx = (GROOVE_ORDER.indexOf(activeGroove) + 1) % GROOVE_ORDER.length;
           activeGroove = GROOVE_ORDER[nextIdx];
           grooveBtn.textContent = GROOVE_LABELS[activeGroove];
-          grooveBtn.classList.toggle('playing', activeGroove !== 'alt');
+          grooveBtn.classList.add('playing');
           barIdx = 0;
         });
       }
