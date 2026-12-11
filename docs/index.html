@@ -1353,7 +1353,7 @@ stages:
       selectScenario(initialScen);
     })();
 
-    // Real Studio-Sampled Phaser Rhodes (CH1) + Warm Analog Pad/Glassy Bell Lead/Fretless Bass (CH2) (MusyngKite SoundFont)
+    // Real Studio-Sampled Phaser Rhodes (CH1) + Warm Analog Pad/Bell (CH2) + 13ths Sax/Polysynth/Funk Synth Bass (CH3)
     (function initWeatherJazz() {
       const btn = document.getElementById('jazzBtn');
       const grooveBtn = document.getElementById('grooveBtn');
@@ -1388,16 +1388,168 @@ stages:
         { name: 'Cmaj9#11',  bass: 36, notes: [52, 59, 62, 66, 69], mel: [{ n: 76, at: 0.25, dur: 1.1, vel: 0.48 }, { n: 78, at: 1.5, dur: 2.25, vel: 0.54 }] }
       ];
 
+      // CH3: 8-bar All-Dominant 13ths Weather Report / Teen Town Fusion (chromatic almost-atonal sax + polysynth + funky 16th synth bass)
+      const GROOVE_FUSION = [
+        {
+          name: 'C13', bass: 36, notes: [52, 58, 62, 69],
+          bassLine: [
+            { n: 36, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 43, at: 0.5, dur: 0.25, vel: 0.56 },
+            { n: 46, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 48, at: 1.25, dur: 0.25, vel: 0.62 },
+            { n: 45, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 43, at: 2.0, dur: 0.25, vel: 0.58 },
+            { n: 42, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 40, at: 2.5, dur: 0.35, vel: 0.66 },
+            { n: 39, at: 3.0, dur: 0.22, vel: 0.54 }, { n: 38, at: 3.25, dur: 0.22, vel: 0.58 },
+            { n: 34, at: 3.5, dur: 0.42, vel: 0.64 }
+          ],
+          mel: [
+            { n: 69, at: 0.25, dur: 0.45, vel: 0.58 }, { n: 70, at: 0.75, dur: 0.22, vel: 0.52 },
+            { n: 73, at: 1.0, dur: 0.22, vel: 0.56 }, { n: 74, at: 1.25, dur: 0.65, vel: 0.64 },
+            { n: 68, at: 2.25, dur: 0.22, vel: 0.50 }, { n: 67, at: 2.5, dur: 0.22, vel: 0.52 },
+            { n: 66, at: 2.75, dur: 0.55, vel: 0.60 }, { n: 72, at: 3.5, dur: 0.40, vel: 0.56 }
+          ]
+        },
+        {
+          name: 'A13', bass: 33, notes: [55, 59, 61, 66],
+          bassLine: [
+            { n: 33, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 40, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 43, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 42, at: 1.25, dur: 0.25, vel: 0.60 },
+            { n: 40, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 37, at: 2.0, dur: 0.25, vel: 0.58 },
+            { n: 38, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 43, at: 2.5, dur: 0.35, vel: 0.66 },
+            { n: 45, at: 3.0, dur: 0.25, vel: 0.62 }, { n: 44, at: 3.25, dur: 0.22, vel: 0.56 },
+            { n: 42, at: 3.5, dur: 0.42, vel: 0.62 }
+          ],
+          mel: [
+            { n: 71, at: 0.0, dur: 0.45, vel: 0.60 }, { n: 70, at: 0.5, dur: 0.22, vel: 0.54 },
+            { n: 66, at: 0.75, dur: 0.55, vel: 0.62 }, { n: 65, at: 1.5, dur: 0.22, vel: 0.50 },
+            { n: 64, at: 1.75, dur: 0.22, vel: 0.54 }, { n: 69, at: 2.0, dur: 0.75, vel: 0.64 },
+            { n: 72, at: 3.0, dur: 0.22, vel: 0.56 }, { n: 73, at: 3.25, dur: 0.65, vel: 0.62 }
+          ]
+        },
+        {
+          name: 'F13', bass: 41, notes: [51, 55, 57, 62],
+          bassLine: [
+            { n: 41, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 36, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 39, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 41, at: 1.25, dur: 0.25, vel: 0.62 },
+            { n: 45, at: 1.5, dur: 0.35, vel: 0.66 }, { n: 48, at: 2.0, dur: 0.22, vel: 0.60 },
+            { n: 47, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 46, at: 2.5, dur: 0.35, vel: 0.64 },
+            { n: 44, at: 3.0, dur: 0.22, vel: 0.56 }, { n: 41, at: 3.25, dur: 0.25, vel: 0.60 },
+            { n: 39, at: 3.5, dur: 0.42, vel: 0.64 }
+          ],
+          mel: [
+            { n: 69, at: 0.25, dur: 0.22, vel: 0.54 }, { n: 70, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 74, at: 0.75, dur: 0.85, vel: 0.66 }, { n: 73, at: 1.75, dur: 0.22, vel: 0.52 },
+            { n: 71, at: 2.0, dur: 0.22, vel: 0.54 }, { n: 68, at: 2.25, dur: 0.22, vel: 0.52 },
+            { n: 67, at: 2.5, dur: 0.70, vel: 0.60 }, { n: 63, at: 3.5, dur: 0.42, vel: 0.56 }
+          ]
+        },
+        {
+          name: 'D13', bass: 38, notes: [54, 60, 64, 71],
+          bassLine: [
+            { n: 38, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 45, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 48, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 47, at: 1.25, dur: 0.22, vel: 0.60 },
+            { n: 45, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 44, at: 2.0, dur: 0.22, vel: 0.56 },
+            { n: 42, at: 2.25, dur: 0.22, vel: 0.58 }, { n: 38, at: 2.5, dur: 0.35, vel: 0.66 },
+            { n: 36, at: 3.0, dur: 0.22, vel: 0.56 }, { n: 37, at: 3.25, dur: 0.22, vel: 0.58 },
+            { n: 36, at: 3.5, dur: 0.42, vel: 0.62 }
+          ],
+          mel: [
+            { n: 66, at: 0.0, dur: 0.22, vel: 0.56 }, { n: 67, at: 0.25, dur: 0.22, vel: 0.54 },
+            { n: 71, at: 0.5, dur: 0.65, vel: 0.64 }, { n: 75, at: 1.5, dur: 0.22, vel: 0.58 },
+            { n: 74, at: 1.75, dur: 0.22, vel: 0.56 }, { n: 72, at: 2.0, dur: 0.45, vel: 0.60 },
+            { n: 69, at: 2.75, dur: 0.22, vel: 0.54 }, { n: 68, at: 3.0, dur: 0.22, vel: 0.52 },
+            { n: 71, at: 3.25, dur: 0.65, vel: 0.62 }
+          ]
+        },
+        {
+          name: 'B13', bass: 35, notes: [51, 57, 61, 68],
+          bassLine: [
+            { n: 35, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 42, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 45, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 44, at: 1.25, dur: 0.22, vel: 0.60 },
+            { n: 42, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 39, at: 2.0, dur: 0.22, vel: 0.58 },
+            { n: 40, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 45, at: 2.5, dur: 0.35, vel: 0.66 },
+            { n: 47, at: 3.0, dur: 0.22, vel: 0.60 }, { n: 46, at: 3.25, dur: 0.22, vel: 0.56 },
+            { n: 44, at: 3.5, dur: 0.42, vel: 0.62 }
+          ],
+          mel: [
+            { n: 73, at: 0.25, dur: 0.45, vel: 0.60 }, { n: 72, at: 0.75, dur: 0.22, vel: 0.52 },
+            { n: 68, at: 1.0, dur: 0.70, vel: 0.64 }, { n: 69, at: 2.0, dur: 0.22, vel: 0.54 },
+            { n: 70, at: 2.25, dur: 0.22, vel: 0.56 }, { n: 75, at: 2.5, dur: 0.65, vel: 0.64 },
+            { n: 74, at: 3.25, dur: 0.22, vel: 0.54 }, { n: 71, at: 3.5, dur: 0.42, vel: 0.58 }
+          ]
+        },
+        {
+          name: 'G13', bass: 43, notes: [53, 57, 59, 64],
+          bassLine: [
+            { n: 43, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 38, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 41, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 43, at: 1.25, dur: 0.25, vel: 0.62 },
+            { n: 47, at: 1.5, dur: 0.35, vel: 0.66 }, { n: 50, at: 2.0, dur: 0.22, vel: 0.60 },
+            { n: 49, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 48, at: 2.5, dur: 0.35, vel: 0.64 },
+            { n: 45, at: 3.0, dur: 0.22, vel: 0.58 }, { n: 43, at: 3.25, dur: 0.22, vel: 0.60 },
+            { n: 40, at: 3.5, dur: 0.42, vel: 0.62 }
+          ],
+          mel: [
+            { n: 76, at: 0.0, dur: 0.45, vel: 0.64 }, { n: 75, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 74, at: 0.75, dur: 0.22, vel: 0.56 }, { n: 71, at: 1.0, dur: 0.65, vel: 0.62 },
+            { n: 68, at: 2.0, dur: 0.22, vel: 0.52 }, { n: 69, at: 2.25, dur: 0.45, vel: 0.58 },
+            { n: 72, at: 3.0, dur: 0.22, vel: 0.54 }, { n: 73, at: 3.25, dur: 0.65, vel: 0.60 }
+          ]
+        },
+        {
+          name: 'Eb13', bass: 39, notes: [55, 61, 65, 72],
+          bassLine: [
+            { n: 39, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 46, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 49, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 48, at: 1.25, dur: 0.22, vel: 0.60 },
+            { n: 46, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 45, at: 2.0, dur: 0.22, vel: 0.54 },
+            { n: 43, at: 2.25, dur: 0.22, vel: 0.58 }, { n: 39, at: 2.5, dur: 0.35, vel: 0.66 },
+            { n: 41, at: 3.0, dur: 0.22, vel: 0.58 }, { n: 40, at: 3.25, dur: 0.22, vel: 0.54 },
+            { n: 38, at: 3.5, dur: 0.42, vel: 0.62 }
+          ],
+          mel: [
+            { n: 72, at: 0.25, dur: 0.55, vel: 0.62 }, { n: 71, at: 1.0, dur: 0.22, vel: 0.54 },
+            { n: 70, at: 1.25, dur: 0.22, vel: 0.54 }, { n: 67, at: 1.5, dur: 0.65, vel: 0.62 },
+            { n: 73, at: 2.5, dur: 0.22, vel: 0.58 }, { n: 74, at: 2.75, dur: 0.22, vel: 0.58 },
+            { n: 77, at: 3.0, dur: 0.85, vel: 0.66 }
+          ]
+        },
+        {
+          name: 'Db13', bass: 37, notes: [53, 59, 63, 70],
+          bassLine: [
+            { n: 37, at: 0.0, dur: 0.35, vel: 0.72 }, { n: 44, at: 0.5, dur: 0.22, vel: 0.56 },
+            { n: 47, at: 0.75, dur: 0.35, vel: 0.66 }, { n: 46, at: 1.25, dur: 0.22, vel: 0.60 },
+            { n: 44, at: 1.5, dur: 0.35, vel: 0.64 }, { n: 41, at: 2.0, dur: 0.22, vel: 0.58 },
+            { n: 42, at: 2.25, dur: 0.22, vel: 0.54 }, { n: 43, at: 2.5, dur: 0.35, vel: 0.64 },
+            { n: 41, at: 3.0, dur: 0.22, vel: 0.58 }, { n: 39, at: 3.25, dur: 0.22, vel: 0.58 },
+            { n: 37, at: 3.5, dur: 0.42, vel: 0.66 }
+          ],
+          mel: [
+            { n: 75, at: 0.0, dur: 0.45, vel: 0.62 }, { n: 74, at: 0.5, dur: 0.22, vel: 0.54 },
+            { n: 70, at: 0.75, dur: 0.55, vel: 0.62 }, { n: 69, at: 1.5, dur: 0.22, vel: 0.52 },
+            { n: 68, at: 1.75, dur: 0.22, vel: 0.54 }, { n: 65, at: 2.0, dur: 0.45, vel: 0.58 },
+            { n: 71, at: 2.75, dur: 0.22, vel: 0.58 }, { n: 72, at: 3.0, dur: 0.22, vel: 0.58 },
+            { n: 70, at: 3.25, dur: 0.65, vel: 0.64 }
+          ]
+        }
+      ];
+
       let activeGroove = 'lydian';
-      function getProgression() { return activeGroove === 'lydian' ? GROOVE_LYDIAN : GROOVE_ALT; }
+      function getProgression() {
+        if (activeGroove === 'lydian') return GROOVE_LYDIAN;
+        if (activeGroove === 'fusion') return GROOVE_FUSION;
+        return GROOVE_ALT;
+      }
+      function getBeat() {
+        return activeGroove === 'fusion' ? 0.50 : 0.64; // 120 BPM Teen Town fusion vs 93.75 BPM half-time
+      }
 
       let ac = null;
       let rhodes = null;
       let bellLead = null;
+      let saxLead = null;
       let bassInst = null;
       let fretlessBass = null;
+      let synthBass = null;
       let strings = null;
       let warmPad = null;
+      let polySynth = null;
       let drumBus = null;
       let loading = false;
       let playing = false;
@@ -1425,7 +1577,7 @@ stages:
       }
 
       async function loadInstruments() {
-        if (rhodes && bellLead && bassInst && fretlessBass && strings && warmPad) return true;
+        if (rhodes && bellLead && saxLead && bassInst && fretlessBass && synthBass && strings && warmPad && polySynth) return true;
         if (!window.Soundfont) {
           readout.textContent = 'OFFLINE (NO CDN)';
           return false;
@@ -1578,13 +1730,58 @@ stages:
         fretlessFilter.connect(fretlessVerbSend);
         fretlessVerbSend.connect(room.input);
 
-        [rhodes, bellLead, bassInst, fretlessBass, strings, warmPad] = await Promise.all([
+        // Funky Analog Synth Bass bus for CH3: 13THS (punchy resonant lowpass)
+        const synthBassFilter = ac.createBiquadFilter();
+        synthBassFilter.type = 'lowpass';
+        synthBassFilter.frequency.value = 1250;
+        synthBassFilter.Q.value = 2.2;
+        const synthBassGain = ac.createGain();
+        synthBassGain.gain.value = 0.88;
+        synthBassFilter.connect(synthBassGain);
+        synthBassGain.connect(dry);
+
+        // Chromatic Fusion Tenor Sax bus for CH3: 13THS (warm studio mic + short slap echo + room)
+        const saxBus = ac.createGain();
+        saxBus.gain.value = 0.92;
+        const saxTone = ac.createBiquadFilter();
+        saxTone.type = 'lowpass';
+        saxTone.frequency.value = 4200;
+        const saxDry = ac.createGain();
+        saxDry.gain.value = 0.86;
+        const saxWet = ac.createGain();
+        saxWet.gain.value = 0.44;
+        saxBus.connect(saxTone);
+        saxTone.connect(saxDry);
+        saxDry.connect(dry);
+        saxTone.connect(saxWet);
+        saxWet.connect(room.input);
+
+        // Joe Zawinul Polysynth bus for CH3: 13THS (warm poly stabs in the back)
+        const polyBus = ac.createGain();
+        const polyTone = ac.createBiquadFilter();
+        polyTone.type = 'lowpass';
+        polyTone.frequency.value = 2300;
+        polyTone.Q.value = 1.0;
+        const polyDry = ac.createGain();
+        polyDry.gain.value = 0.70;
+        const polyWet = ac.createGain();
+        polyWet.gain.value = 0.44;
+        polyBus.connect(polyTone);
+        polyTone.connect(polyDry);
+        polyDry.connect(dry);
+        polyTone.connect(polyWet);
+        polyWet.connect(room.input);
+
+        [rhodes, bellLead, saxLead, bassInst, fretlessBass, synthBass, strings, warmPad, polySynth] = await Promise.all([
           window.Soundfont.instrument(ac, 'electric_piano_1', { soundfont: 'MusyngKite', destination: rhodesBus }),
           window.Soundfont.instrument(ac, 'fx_3_crystal', { soundfont: 'MusyngKite', destination: bellBus }),
+          window.Soundfont.instrument(ac, 'tenor_sax', { soundfont: 'MusyngKite', destination: saxBus }),
           window.Soundfont.instrument(ac, 'acoustic_bass', { soundfont: 'MusyngKite', destination: bassFilter }),
           window.Soundfont.instrument(ac, 'fretless_bass', { soundfont: 'MusyngKite', destination: fretlessFilter }),
+          window.Soundfont.instrument(ac, 'synth_bass_1', { soundfont: 'MusyngKite', destination: synthBassFilter }),
           window.Soundfont.instrument(ac, 'string_ensemble_1', { soundfont: 'MusyngKite', destination: stringBus }),
-          window.Soundfont.instrument(ac, 'pad_2_warm', { soundfont: 'MusyngKite', destination: padBus })
+          window.Soundfont.instrument(ac, 'pad_2_warm', { soundfont: 'MusyngKite', destination: padBus }),
+          window.Soundfont.instrument(ac, 'pad_3_polysynth', { soundfont: 'MusyngKite', destination: polyBus })
         ]);
         loading = false;
         return true;
@@ -1730,28 +1927,60 @@ stages:
         }
       }
 
+      function scheduleFusionDrums(now, beat) {
+        // Tight 16th-note Weather Report / Teen Town jazz-fusion funk pocket
+        const s16 = beat / 4;
+        playBreakKick(now + 0 * s16, 0.86);
+        playBreakKick(now + 3 * s16, 0.62);
+        playBreakKick(now + 6 * s16, 0.74);
+        playBreakKick(now + 10 * s16, 0.82);
+        playBreakKick(now + 13 * s16, 0.56);
+
+        // Crisp backbeat + funky ghost snares
+        playBreakSnare(now + 4 * s16, 0.88);
+        playBreakSnare(now + 12 * s16, 0.90);
+        playBreakSnare(now + 2 * s16, 0.24);
+        playBreakSnare(now + 7 * s16, 0.30);
+        playBreakSnare(now + 9 * s16, 0.28);
+        playBreakSnare(now + 15 * s16, 0.32);
+
+        // Driving 16th-note fusion hi-hat
+        for (let st = 0; st < 16; st++) {
+          const isOpen = st === 14;
+          const vel = (st % 4 === 0) ? 0.72 : (st % 2 === 0 ? 0.46 : 0.26);
+          playBreakHat(now + st * s16, vel, isOpen);
+        }
+      }
+
       function scheduleBar(barStart) {
         const prog = getProgression();
         const chord = prog[barIdx % prog.length];
         const nextChord = prog[(barIdx + 1) % prog.length];
         const inBreakbeat = barIdx >= prog.length;
-        const beat = 0.64; // 93.75 BPM half-time Rhodes / 187.5 BPM double-time jungle
+        const beat = getBeat();
         const barDur = beat * 4;
 
         // Update chord readout right when the bar actually hits
         const uiDelay = Math.max(0, (barStart - ac.currentTime) * 1000);
         const barNum = (barIdx % prog.length) + 1;
-        const drumTag = activeGroove === 'lydian' ? ` · ${barNum}/12` : (inBreakbeat ? ' · 🥁' : '');
+        const drumTag = activeGroove === 'lydian'
+          ? ` · ${barNum}/12`
+          : (activeGroove === 'fusion' ? ` · ${barNum}/8` : (inBreakbeat ? ' · 🥁' : ''));
         const label = chord.name + drumTag;
         setTimeout(() => { if (playing) readout.textContent = label; }, uiDelay);
 
-        // Harmonic bed: Lush Warm Analog Pad on CH2, Phaser Rhodes + Tape Strings on CH1
+        // Harmonic bed: Warm Analog Pad (CH2), Polysynth Stabs (CH3), Phaser Rhodes + Tape Strings (CH1)
         if (activeGroove === 'lydian' && warmPad) {
           chord.notes.forEach((n, i) => {
             warmPad.play(n, barStart + i * 0.018, { duration: barDur * 0.98, gain: 0.42 });
           });
           chord.notes.slice(2).forEach((n) => {
             warmPad.play(n + 12, barStart + beat * 2.5, { duration: beat * 1.48, gain: 0.16 });
+          });
+        } else if (activeGroove === 'fusion' && polySynth) {
+          chord.notes.forEach((n, i) => {
+            polySynth.play(n, barStart + i * 0.012, { duration: beat * 1.65, gain: 0.34 });
+            polySynth.play(n, barStart + beat * 2.75 + i * 0.010, { duration: beat * 1.15, gain: 0.26 });
           });
         } else {
           chord.notes.forEach((n, i) => {
@@ -1763,11 +1992,15 @@ stages:
           });
         }
 
-        // Lead line: Rhodes motif on CH1, Glassy Crystal Bell lead on CH2!
+        // Lead line: Glassy Bell (CH2), Chromatic Tenor Sax (CH3), Rhodes motif (CH1)
         if (chord.mel) {
           if (activeGroove === 'lydian' && bellLead) {
             chord.mel.forEach((ev) => {
               bellLead.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel * 0.92 });
+            });
+          } else if (activeGroove === 'fusion' && saxLead) {
+            chord.mel.forEach((ev) => {
+              saxLead.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel });
             });
           } else {
             rhodes.play(chord.mel[0], barStart + beat * 0.75, { duration: beat * 0.72, gain: 0.50 });
@@ -1777,20 +2010,26 @@ stages:
           }
         }
 
-        // Bass: Singing Fretless Bass on CH2, warm Upright Bass on CH1
+        // Bass: Fretless Bass (CH2), Funky 16th Synth Bass (CH3), Upright Bass (CH1)
         if (activeGroove === 'lydian' && fretlessBass) {
           fretlessBass.play(chord.bass, barStart, { duration: beat * 1.95, gain: 0.48 });
           fretlessBass.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 1.0, gain: 0.38 });
           fretlessBass.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.98, gain: 0.36 });
+        } else if (activeGroove === 'fusion' && synthBass && chord.bassLine) {
+          chord.bassLine.forEach((ev) => {
+            synthBass.play(ev.n, barStart + beat * ev.at, { duration: beat * ev.dur, gain: ev.vel });
+          });
         } else {
           bassInst.play(chord.bass, barStart, { duration: beat * 1.9, gain: 0.50 });
           bassInst.play(chord.bass + 7, barStart + beat * 2, { duration: beat * 0.95, gain: 0.40 });
           bassInst.play(nextChord.bass + 1, barStart + beat * 3, { duration: beat * 0.95, gain: 0.38 });
         }
 
-        // Drums: chill brushed fusion pocket on CH2; 187.5 BPM jungle breakbeat on CH1 (after Round 1)
+        // Drums: brushed fusion (CH2), 16th-note Teen Town funk (CH3), 187.5 BPM jungle (CH1 after Round 1)
         if (activeGroove === 'lydian') {
           scheduleChillFusionDrums(barStart + 0.012, beat);
+        } else if (activeGroove === 'fusion') {
+          scheduleFusionDrums(barStart + 0.012, beat);
         } else if (inBreakbeat) {
           scheduleBreakbeat(barStart + 0.012, beat);
         }
@@ -1801,8 +2040,8 @@ stages:
       // Sample-accurate Web Audio lookahead scheduler (zero setTimeout bar drift!)
       function schedulerTick() {
         if (!playing || !ac) return;
-        const barDur = 0.64 * 4;
         while (nextBarTime < ac.currentTime + 0.35) {
+          const barDur = getBeat() * 4;
           scheduleBar(nextBarTime);
           nextBarTime += barDur;
         }
@@ -1868,10 +2107,13 @@ stages:
         stepTimer = null;
         if (rhodes) rhodes.stop();
         if (bellLead) bellLead.stop();
+        if (saxLead) saxLead.stop();
         if (bassInst) bassInst.stop();
         if (fretlessBass) fretlessBass.stop();
+        if (synthBass) synthBass.stop();
         if (strings) strings.stop();
         if (warmPad) warmPad.stop();
+        if (polySynth) polySynth.stop();
         barIdx = 0;
         btn.classList.remove('playing');
         btn.textContent = '♪ 8s JAZZ: OFF';
@@ -1910,11 +2152,15 @@ stages:
         if (!userStopped && !playing) startJazz(true);
       });
 
+      const GROOVE_ORDER = ['lydian', 'fusion', 'alt'];
+      const GROOVE_LABELS = { lydian: 'CH2: LYDIAN', fusion: 'CH3: 13THS', alt: 'CH1: ALT' };
+
       if (grooveBtn) {
         grooveBtn.addEventListener('click', () => {
-          activeGroove = activeGroove === 'alt' ? 'lydian' : 'alt';
-          grooveBtn.textContent = activeGroove === 'lydian' ? 'CH2: LYDIAN' : 'CH1: ALT';
-          grooveBtn.classList.toggle('playing', activeGroove === 'lydian');
+          const nextIdx = (GROOVE_ORDER.indexOf(activeGroove) + 1) % GROOVE_ORDER.length;
+          activeGroove = GROOVE_ORDER[nextIdx];
+          grooveBtn.textContent = GROOVE_LABELS[activeGroove];
+          grooveBtn.classList.toggle('playing', activeGroove !== 'alt');
           barIdx = 0;
         });
       }
