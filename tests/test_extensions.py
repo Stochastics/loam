@@ -148,5 +148,44 @@ class TestExtensions(unittest.TestCase):
             self.assertTrue(trace_info["approved"])
 
 
+    def test_memory_truncation_preserves_newest_entries(self) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            append_memory("OLDEST_SENTINEL_NOTE " + ("x" * 100), cwd=cwd)
+            for i in range(120):
+                append_memory(f"filler entry #{i:03d} " + ("y" * 70), cwd=cwd)
+            append_memory("NEWEST_SENTINEL_NOTE", cwd=cwd)
+
+            block = load_memory(cwd, include_global=False)
+            self.assertIn("... [older memory truncated]", block)
+            self.assertIn("NEWEST_SENTINEL_NOTE", block)
+            self.assertNotIn("OLDEST_SENTINEL_NOTE", block)
+            self.assertLessEqual(len(block), 8_000)
+
+    def test_mcp_request_timeout_and_bad_command_error(self) -> None:
+        with TemporaryDirectory() as tmp:
+            bad_cfg = MCPServerConfig(name="missing", command="definitely_nonexistent_mcp_binary_xyz")
+            bad_mgr = MCPManager((bad_cfg,), cwd=Path(tmp))
+            with self.assertRaises(RuntimeError) as ctx:
+                bad_mgr.start_all()
+            self.assertIn("Failed to start MCP server 'missing'", str(ctx.exception))
+
+            hang_srv = Path(tmp, "hang_mcp.py")
+            hang_srv.write_text("import time\ntime.sleep(10)\n", encoding="utf-8")
+            hang_cfg = MCPServerConfig(
+                name="hung",
+                command=sys.executable,
+                args=(str(hang_srv),),
+                timeout=0.25,
+            )
+            hang_mgr = MCPManager((hang_cfg,), cwd=Path(tmp))
+            try:
+                with self.assertRaises(TimeoutError) as tctx:
+                    hang_mgr.start_all()
+                self.assertIn("timed out", str(tctx.exception))
+            finally:
+                hang_mgr.close_all()
+
+
 if __name__ == "__main__":
     unittest.main()

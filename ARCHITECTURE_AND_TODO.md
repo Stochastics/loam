@@ -50,29 +50,32 @@ This document is an honest engineering audit of **what Loam has today**, **where
 ### Phase 1 — Foundation First (Do Before Innovations)
 1. [ ] **Live end-to-end smoke test in `.venv` (`moss`, `nightshade`, `aster`, `foxglove`)**
    * *Why:* Never build v2 features before running v1 on real tasks & real models—catches prompt, schema, and model-quirk bugs that mocked unit tests miss.
-2. [ ] **Fix backwards memory truncation in `loam/memory.py`**
+2. [x] **Fix backwards memory truncation in `loam/memory.py`**
    * *Why:* Right now `combined[:8000]` keeps the *oldest* notes and drops the *newest* ones. Quick 10-line bugfix.
-3. [ ] **Add per-request timeouts & startup error handling in `loam/mcp.py`**
+3. [x] **Add per-request timeouts & startup error handling in `loam/mcp.py`**
    * *Why:* External MCP servers (Postgres, SQLite, Slack) can hang on `readline()`; a timeout prevents a stalled server from freezing the whole crew.
 4. [ ] **Add `--resume <run_dir>` per stage in `loam/engine.py` & `loam/cli.py`**
    * *Why:* Saves you whenever an upstream API flakes mid-run—and is the exact prerequisite for `loam replay` (#8).
-5. [ ] **Track tokens, latency & estimated USD cost in `trace.jsonl` + display in `loam logs`**
-   * *Why:* Needed to compare local open-weight models vs. cloud models—and is the exact prerequisite for Proof-Carrying Receipts (#6) and Model Racing (#8).
-
+5. [ ] **Complete Auditability: full `trace.jsonl` (prompts, tool I/O, tokens, latency, USD cost) + `receipt.json` (SHA-256 hashes of inputs, outputs, model IDs & gate verdicts) + `loam logs` cost/audit view**
+   * *Why:* Enterprise/regulated teams (legal, finance, healthcare) require a complete, verifiable record of *everything* an agent saw, called, and produced—and this is the exact plumbing needed for Evals (#6) and Model Racing (#8).
+6. [ ] **Declarative Eval Runner (`loam eval` + `evals/`) & Two-Vendor Adversarial Review Benchmarks**
+   * *Why:* Turns Loam from "it looks good" into provable engineering—runs YAML eval suites with deterministic + rubric graders to measure accuracy, seeded-bug catch rates (single-model vs. cross-model), latency, and USD cost across models.
 ### Phase 2 — Signature Innovations (What Makes Loam Truly Unique)
-6. [ ] **Proof-Carrying Outputs / Verification Receipts (`receipt.json` + badge in `index.html` / PR summary)**
-   * *Why:* Stamps every output with input hash, reproducible script hash, `pytest`/`node --check` pass status, cross-model reviewer sign-off, and exact cost. *"Don't trust AI output—verify the receipt."*
 7. [ ] **Git-Native, Diffable Memory + Memory Entropy `H(M)` (`loam memory status` / `compact`, TTL, provenance tags, Top-K retrieval, and post-run proposed lessons)**
    * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able. **Memory Entropy `H(M)`** (`0.0–1.0` from staleness + redundancy + contradiction pressure + budget bloat) gives an objective health score that triggers compaction only when disorder crosses a threshold (e.g. `H(M) > 0.65`).
 8. [ ] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
    * *Why:* Freezes Stage 1–2 and races multiple models on Stage 3 from the exact same spec/data, scoring them on deterministic gates, speed, and cost.
-9. [ ] **Behavioral Eval Suite (`evals/`) + Two-Vendor Adversarial Review Benchmarks**
-   * *Why:* Measures real memory recall/override/forgetting accuracy and empirically quantifies how many bugs Model B catches that Model A missed.
+9. [ ] **Human-in-the-Loop Checkpoint Stage (`type: checkpoint`) + Custom Tool Plugins (`.loam/tools/*.py`)**
+   * *Why:* Lets any regulated workflow pause mid-run for human sign-off on an intermediate artifact (e.g. `fact_ledger.json`) and drop in custom tools (PDF/Excel/DOCX) without touching core Loam.
 
 ### Phase 3 — Polish & Distribution (Do Last)
 10. [ ] **Read-only SQL MCP starter guide (`SELECT`-only safety rails for Postgres/SQLite/DuckDB)**
     * *Why:* Gives business/ops users a safe, copy-paste path to connect real databases without risking `DROP`/`DELETE`.
 11. [ ] **Add `LICENSE` (MIT) + 15-second terminal GIF in `README.md`**
     * *Why:* Makes the GitHub repo immediately welcoming for outside contributors and stars.
-12. [ ] **Optional 1995 retro visual touch on `docs/index.html`**
+12. [ ] **Optional 1995 retro visual touch** on `docs/index.html`
     * *Why:* Pure visual polish on the WeatherStar 4000 site once the core engine is rock-solid.
+
+### Phase 4 — Companion Repo (`loam-cookbook`)
+13. [ ] **Create `loam-cookbook` (curated book of complex real-world playbooks)**
+    * *Why:* Keeps the core `loam` repo tiny and zero-bloat while showcasing deep, production-grade recipes in a dedicated companion repo (SQL Server / Postgres / Snowflake via MCP, multi-source due diligence, compliance/legal document verification, SRE forensics, automated security & migration pipelines).

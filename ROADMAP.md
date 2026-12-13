@@ -7,6 +7,8 @@ Keep the core harness tiny (~600–1,000 LOC) and push extensibility to **clean,
 - [x] **Logs (`loam logs`)** — clean CLI viewer summarizing `trace.jsonl` (stages, tool calls, gate pass/fail, run timeline).
 - [x] **Memory (`memory:` in YAML + `loam memory`)** — persistent cross-session `.loam/memory.md` injected automatically into agents.
 - [x] **Pluggable Skills (`skills:` + `loam skills` + `loam setup`)** — drop-in markdown skill files (`.loam/skills/*.md`) configurable via interactive `loam setup`.
+- [ ] **Complete Auditability (`trace.jsonl` + `receipt.json`)** — full tamper-evident record of every run: exact prompts/responses, tool inputs/outputs, model versions, tokens, latency, USD cost, gate verdicts, and SHA-256 hashes of every input & output artifact.
+- [ ] **Built-in Evals (`loam eval` + `evals/`)** — declarative YAML eval suites with deterministic & rubric graders measuring accuracy, seeded-bug catch rate (single-model vs. cross-model), latency, and cost per run.
 - [ ] **Stage Resuming (`--resume`)** — resume interrupted `run_dir` workflows (`aster`, `foxglove`, `sage`, `reed`) from any completed stage.
 
 ## Infinite Extensibility (SQL, APIs & Custom Tools)
@@ -17,3 +19,6 @@ Keep the core harness tiny (~600–1,000 LOC) and push extensibility to **clean,
 ## Site & Release Polish (`docs/index.html` — WeatherStar 4000 / Weatherwave)
 - [ ] Add one curated 1995 retro visual/photo touch to the Weatherwave page.
 - [ ] Add `LICENSE` (MIT) and a short terminal GIF in `README.md`.
+
+## Companion Repo (`loam-cookbook`)
+- [ ] Launch a dedicated **`loam-cookbook`** repo with deep, real-world production playbooks (SQL Server/Postgres/Snowflake MCP analytics, diligence, compliance/document audit, SRE forensics) while keeping the core `loam` repo tiny.

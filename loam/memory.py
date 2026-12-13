@@ -44,9 +44,17 @@ def load_memory(
 
     if not sections:
         return ""
-    combined = "## Persistent Memory\n\n" + "\n\n".join(sections)
+    header = "## Persistent Memory\n\n"
+    body = "\n\n".join(sections)
+    combined = header + body
     if len(combined) > MAX_MEMORY_CHARS:
-        return combined[:MAX_MEMORY_CHARS] + "\n... [memory truncated]"
+        notice = "... [older memory truncated]\n\n"
+        budget = max(0, MAX_MEMORY_CHARS - len(header) - len(notice))
+        tail = body[-budget:] if budget > 0 else ""
+        nl = tail.find("\n")
+        if nl != -1 and nl < len(tail) - 1:
+            tail = tail[nl + 1 :]
+        return header + notice + tail
     return combined
 
 

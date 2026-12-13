@@ -137,6 +137,7 @@ def _parse_mcp_servers(raw: Any) -> tuple[MCPServerConfig, ...]:
                 args=tuple(str(a) for a in (cfg.get("args") or ())),
                 env={str(k): str(v) for k, v in (cfg.get("env") or {}).items()},
                 requires_confirmation=bool(cfg.get("requires_confirmation", False)),
+                timeout=float(cfg.get("timeout", 30.0)),
             )
         )
     return tuple(out)
