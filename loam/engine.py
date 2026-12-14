@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import shutil
+import time
 from typing import Any
 
 from loam.config import AgentConfig, StageConfig, WorkflowConfig, load_user_config
@@ -49,9 +51,80 @@ class RunResult:
     stage_outputs: dict[str, str] = field(default_factory=dict)
     artifacts: dict[str, bool] = field(default_factory=dict)
     skipped_stages: list[str] = field(default_factory=list)
+    receipt_path: Path | None = None
+    usage: dict[str, Any] = field(default_factory=dict)
 
 
 STATE_FILENAME = "state.json"
+RECEIPT_FILENAME = "receipt.json"
+MAX_TRACE_TOOL_OUTPUT_CHARS = 4_000
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _canonical_receipt_hash(receipt_body: dict[str, Any]) -> str:
+    payload = {k: v for k, v in receipt_body.items() if k != "receipt_sha256"}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return sha256_text(canonical)
+
+
+def verify_receipt(receipt_path: Path) -> tuple[bool, list[str]]:
+    """Verify receipt self-hash and SHA-256 hashes of all recorded output artifacts."""
+    path = receipt_path.expanduser().resolve()
+    if path.is_dir():
+        path = path / RECEIPT_FILENAME
+    if not path.is_file():
+        return False, [f"Receipt not found: {path}"]
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return False, [f"Failed to parse receipt JSON: {exc}"]
+
+    if not isinstance(data, dict):
+        return False, ["Receipt JSON must be an object."]
+
+    errors: list[str] = []
+    recorded_self = str(data.get("receipt_sha256") or "")
+    expected_self = _canonical_receipt_hash(data)
+    if not recorded_self or recorded_self != expected_self:
+        errors.append(
+            f"receipt_sha256 mismatch (recorded={recorded_self[:12]}..., computed={expected_self[:12]}...)"
+        )
+
+    workspace = Path(str(data.get("workspace") or path.parent)).expanduser()
+    if not workspace.is_dir():
+        workspace = path.parent
+
+    outputs = data.get("outputs") or {}
+    if isinstance(outputs, dict):
+        for rel_name, expected_hash in outputs.items():
+            target = workspace / rel_name
+            if not target.is_file():
+                # Also check relative to receipt directory (e.g. .loam/trace.jsonl)
+                alt = path.parent / rel_name
+                if alt.is_file():
+                    target = alt
+                else:
+                    errors.append(f"Missing output artifact: {rel_name}")
+                    continue
+            actual = f"sha256:{sha256_file(target)}"
+            if actual != str(expected_hash):
+                errors.append(
+                    f"Modified output '{rel_name}' (recorded={str(expected_hash)[:19]}..., actual={actual[:19]}...)"
+                )
+
+    return len(errors) == 0, errors
 
 
 def read_run_state(run_dir: Path) -> dict[str, Any]:
@@ -140,6 +213,49 @@ class WorkflowEngine:
         self.confirm_tool = confirm_tool
         self.on_wait_start = on_wait_start
         self.on_wait_end = on_wait_end
+        self._run_usage: dict[str, Any] = {}
+
+    def _reset_run_usage(self) -> None:
+        self._run_usage = {
+            "llm_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+            "llm_latency_ms": 0.0,
+            "by_agent": {},
+        }
+
+    def _record_llm_usage(self, agent_id: str, meta: dict[str, Any]) -> None:
+        if not self._run_usage:
+            self._reset_run_usage()
+        u = self._run_usage
+        u["llm_calls"] += 1
+        u["prompt_tokens"] += int(meta.get("prompt_tokens") or 0)
+        u["completion_tokens"] += int(meta.get("completion_tokens") or 0)
+        u["total_tokens"] += int(meta.get("total_tokens") or 0)
+        u["cost_usd"] = round(u["cost_usd"] + float(meta.get("cost_usd") or 0.0), 8)
+        u["llm_latency_ms"] = round(u["llm_latency_ms"] + float(meta.get("latency_ms") or 0.0), 1)
+        by_agent = u["by_agent"].setdefault(
+            agent_id,
+            {
+                "model": str(meta.get("model") or ""),
+                "llm_calls": 0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "cost_usd": 0.0,
+                "latency_ms": 0.0,
+            },
+        )
+        if meta.get("model"):
+            by_agent["model"] = str(meta["model"])
+        by_agent["llm_calls"] += 1
+        by_agent["prompt_tokens"] += int(meta.get("prompt_tokens") or 0)
+        by_agent["completion_tokens"] += int(meta.get("completion_tokens") or 0)
+        by_agent["total_tokens"] += int(meta.get("total_tokens") or 0)
+        by_agent["cost_usd"] = round(by_agent["cost_usd"] + float(meta.get("cost_usd") or 0.0), 8)
+        by_agent["latency_ms"] = round(by_agent["latency_ms"] + float(meta.get("latency_ms") or 0.0), 1)
 
     def _model_for(self, agent_cfg: AgentConfig) -> str:
         return self.model_overrides.get(agent_cfg.id) or agent_cfg.model or self.default_model
@@ -198,7 +314,15 @@ class WorkflowEngine:
     def _send(self, agent_cfg: AgentConfig, harness: Harness, prompt: str, trace: TraceLogger) -> str:
         if self.on_agent_start is not None:
             self.on_agent_start(agent_cfg.role, harness.model)
-        trace.log("agent_start", agent=agent_cfg.id, role=agent_cfg.role, model=harness.model)
+        turn_t0 = time.monotonic()
+        trace.log(
+            "agent_start",
+            agent=agent_cfg.id,
+            role=agent_cfg.role,
+            model=harness.model,
+            prompt_sha256=sha256_text(prompt),
+            prompt=prompt,
+        )
 
         def _tc(name: str, args: dict[str, Any]) -> None:
             trace.log("tool_call", agent=agent_cfg.id, tool=name, args=args)
@@ -206,9 +330,32 @@ class WorkflowEngine:
                 self.on_tool_call(agent_cfg.role, name, args)
 
         def _tr(name: str, res: str) -> None:
-            trace.log("tool_result", agent=agent_cfg.id, tool=name, preview=res[:200])
+            trace.log(
+                "tool_result",
+                agent=agent_cfg.id,
+                tool=name,
+                chars=len(res),
+                output_sha256=sha256_text(res),
+                preview=res[:200],
+                output=res[:MAX_TRACE_TOOL_OUTPUT_CHARS],
+            )
             if self.on_tool_result is not None:
                 self.on_tool_result(agent_cfg.role, name, res)
+
+        def _on_llm(meta: dict[str, Any]) -> None:
+            self._record_llm_usage(agent_cfg.id, meta)
+            trace.log(
+                "llm_call",
+                agent=agent_cfg.id,
+                model=meta.get("model", harness.model),
+                latency_ms=meta.get("latency_ms", 0.0),
+                prompt_tokens=meta.get("prompt_tokens", 0),
+                completion_tokens=meta.get("completion_tokens", 0),
+                total_tokens=meta.get("total_tokens", 0),
+                cost_usd=meta.get("cost_usd", 0.0),
+                response_chars=meta.get("response_chars", 0),
+                tool_calls=meta.get("tool_calls", []),
+            )
 
         confirm = None if self.auto_approve else (
             (lambda n, a: self.confirm_tool(agent_cfg.role, n, a)) if self.confirm_tool else None
@@ -223,10 +370,20 @@ class WorkflowEngine:
             confirm_tool=confirm,
             on_wait_start=(lambda: self.on_wait_start(agent_cfg.role)) if self.on_wait_start else None,
             on_wait_end=(lambda: self.on_wait_end(agent_cfg.role)) if self.on_wait_end else None,
+            on_llm_call=_on_llm,
         )
+        turn_ms = round((time.monotonic() - turn_t0) * 1000.0, 1)
         if self.on_agent_end is not None:
             self.on_agent_end(agent_cfg.role, reply)
-        trace.log("agent_end", agent=agent_cfg.id, chars=len(reply))
+        trace.log(
+            "agent_end",
+            agent=agent_cfg.id,
+            model=harness.model,
+            chars=len(reply),
+            latency_ms=turn_ms,
+            reply_sha256=sha256_text(reply),
+            reply=reply,
+        )
         return reply
 
     def _prepare_workspace(
@@ -322,6 +479,11 @@ class WorkflowEngine:
                 cwd=base_cwd, out_dir=base_out, input_path=input_path
             )
 
+        run_t0 = time.monotonic()
+        started_at = datetime.now(timezone.utc).isoformat()
+        self._reset_run_usage()
+        stage_records: list[dict[str, Any]] = []
+
         trace_path = (
             workspace / "trace.jsonl"
             if self.workflow.workspace == "run_dir" or resume_dir is not None
@@ -331,6 +493,11 @@ class WorkflowEngine:
             workspace / STATE_FILENAME
             if self.workflow.workspace == "run_dir" or resume_dir is not None
             else workspace / ".loam" / STATE_FILENAME
+        )
+        receipt_path = (
+            workspace / RECEIPT_FILENAME
+            if self.workflow.workspace == "run_dir" or resume_dir is not None
+            else workspace / ".loam" / RECEIPT_FILENAME
         )
         trace = TraceLogger(trace_path)
         if resume_dir is not None:
@@ -410,6 +577,9 @@ class WorkflowEngine:
                     prev_out = saved_outputs.get(stage.id, "")
                     result.stage_outputs[stage.id] = prev_out
                     result.skipped_stages.append(stage.id)
+                    stage_records.append(
+                        {"id": stage.id, "type": stage.type, "status": "skipped", "duration_ms": 0.0}
+                    )
                     ctx[f"stage_{stage.id}"] = prev_out
                     if (workspace / "model.json").exists():
                         ctx["model_schema"] = summarize_model_schema(workspace / "model.json")
@@ -417,6 +587,7 @@ class WorkflowEngine:
 
                 if self.on_stage is not None:
                     self.on_stage(f"Stage: {stage.id} ({stage.type})")
+                stage_t0 = time.monotonic()
                 trace.log("stage_start", stage=stage.id, type=stage.type)
 
                 stage_ok = True
@@ -458,7 +629,22 @@ class WorkflowEngine:
                         result.approved = False
                         stage_ok = False
 
-                trace.log("stage_end", stage=stage.id, type=stage.type, approved=stage_ok)
+                stage_ms = round((time.monotonic() - stage_t0) * 1000.0, 1)
+                trace.log(
+                    "stage_end",
+                    stage=stage.id,
+                    type=stage.type,
+                    approved=stage_ok,
+                    duration_ms=stage_ms,
+                )
+                stage_records.append(
+                    {
+                        "id": stage.id,
+                        "type": stage.type,
+                        "status": "completed" if stage_ok else "failed",
+                        "duration_ms": stage_ms,
+                    }
+                )
                 if stage_ok:
                     if stage.id not in persisted_state["completed_stages"]:
                         persisted_state["completed_stages"].append(stage.id)
@@ -473,7 +659,79 @@ class WorkflowEngine:
 
             for art in self.workflow.artifacts:
                 result.artifacts[art] = (workspace / art).exists()
-            trace.log("run_end", approved=result.approved, artifacts=result.artifacts)
+
+            duration_ms = round((time.monotonic() - run_t0) * 1000.0, 1)
+            trace.log(
+                "run_end",
+                approved=result.approved,
+                duration_ms=duration_ms,
+                usage=self._run_usage,
+                artifacts=result.artifacts,
+            )
+
+            # Build tamper-evident receipt.json (hashes inputs, outputs, and final trace.jsonl)
+            input_hashes: dict[str, str] = {}
+            in_file = ctx.get("input_file")
+            if in_file:
+                p_in = Path(in_file)
+                if not p_in.is_absolute():
+                    p_in = workspace / p_in
+                if p_in.is_file():
+                    input_hashes[in_file] = f"sha256:{sha256_file(p_in)}"
+
+            output_hashes: dict[str, str] = {}
+            for art in self.workflow.artifacts:
+                p_art = workspace / art
+                if p_art.is_file() and art != RECEIPT_FILENAME:
+                    output_hashes[art] = f"sha256:{sha256_file(p_art)}"
+            if trace_path.is_file():
+                rel_trace = (
+                    trace_path.relative_to(workspace).as_posix()
+                    if trace_path.is_relative_to(workspace)
+                    else trace_path.name
+                )
+                output_hashes[rel_trace] = f"sha256:{sha256_file(trace_path)}"
+
+            gate_verdicts: list[dict[str, Any]] = []
+            if trace_path.is_file():
+                for line in trace_path.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if ev.get("event") == "gate":
+                        gate_verdicts.append(
+                            {
+                                "stage": ev.get("stage", ""),
+                                "passed": bool(ev.get("passed")),
+                                "report": str(ev.get("report", "")),
+                            }
+                        )
+
+            receipt: dict[str, Any] = {
+                "schema_version": "1.0",
+                "workflow": self.workflow.name,
+                "task": task,
+                "workspace": str(workspace),
+                "started_at": started_at,
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+                "duration_ms": duration_ms,
+                "approved": result.approved,
+                "models": {aid: self._model_for(acfg) for aid, acfg in self.workflow.agents.items()},
+                "usage": self._run_usage,
+                "stages": stage_records,
+                "gates": gate_verdicts,
+                "inputs": input_hashes,
+                "outputs": output_hashes,
+            }
+            receipt["receipt_sha256"] = _canonical_receipt_hash(receipt)
+            _write_run_state(receipt_path, receipt)
+
+            result.receipt_path = receipt_path
+            result.usage = dict(self._run_usage)
             return result
         finally:
             if mcp_manager is not None:

@@ -187,6 +187,94 @@ class TestEngine(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue((run_dir / "brief.md").exists())
 
+    @patch("loam.harness.litellm.cost_per_token", return_value=(0.001, 0.002))
+    @patch("loam.harness.litellm.completion")
+    def test_complete_auditability_trace_receipt_and_tamper_detection(
+        self, mock_completion, _mock_cost
+    ) -> None:
+        from loam.cli import _summarize_trace_file, main as cli_main
+        from loam.engine import verify_receipt
+
+        def _usage_resp(content: str, tool_calls=None, p_tok=120, c_tok=40):
+            msg = SimpleNamespace(content=content, tool_calls=tool_calls or [])
+            usage = SimpleNamespace(
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=p_tok + c_tok,
+            )
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=usage, model="openai/gpt-4o")
+
+        with TemporaryDirectory() as tmp:
+            in_file = Path(tmp, "input.txt")
+            in_file.write_text("source facts\n", encoding="utf-8")
+            wf_path = Path(tmp, "audit_wf.yaml")
+            wf_path.write_text(
+                "name: audit_wf\nworkspace: run_dir\ninput_mode: file\n"
+                "agents:\n  writer:\n    tools: [write_file]\n    prompt: write\n"
+                "stages:\n"
+                "  - id: draft\n    type: single\n    agent: writer\n    prompt: 'Draft: {task}'\n"
+                "  - id: check\n    type: gate\n    validator: files_exist\n    files: [report.md]\n"
+                "artifacts: [report.md, trace.jsonl]\n",
+                encoding="utf-8",
+            )
+            wf = load_workflow(wf_path)
+            mock_completion.side_effect = [
+                _usage_resp("", [_tc("w1", "write_file", {"path": "report.md", "content": "# Verified Report\n"})]),
+                _usage_resp("Report written cleanly."),
+            ]
+
+            engine = WorkflowEngine(wf, default_model="openai/gpt-4o", stream=False, auto_approve=True)
+            res = engine.run(task="Audit test", input_path=in_file, cwd=Path(tmp), out_dir=Path(tmp, "runs"))
+
+            self.assertTrue(res.approved)
+            self.assertIsNotNone(res.receipt_path)
+            assert res.receipt_path is not None
+            self.assertTrue(res.receipt_path.is_file())
+
+            # Check trace summary aggregates tokens & cost
+            summary = _summarize_trace_file(res.workspace / "trace.jsonl")
+            self.assertEqual(summary["llm_calls"], 2)
+            self.assertEqual(summary["prompt_tokens"], 240)
+            self.assertEqual(summary["completion_tokens"], 80)
+            self.assertEqual(summary["total_tokens"], 320)
+            self.assertAlmostEqual(summary["cost_usd"], 0.006, places=6)
+
+            # Check full prompt/reply recorded in trace.jsonl
+            events = summary["events"]
+            start_ev = next(e for e in events if e.get("event") == "agent_start")
+            end_ev = next(e for e in events if e.get("event") == "agent_end")
+            self.assertEqual(start_ev["prompt"], "Draft: Audit test")
+            self.assertEqual(end_ev["reply"], "Report written cleanly.")
+
+            # Receipt verifies cleanly
+            ok, errs = verify_receipt(res.receipt_path)
+            self.assertTrue(ok, errs)
+            self.assertEqual(cli_main(["verify", str(res.workspace)]), 0)
+
+            receipt_data = json.loads(res.receipt_path.read_text(encoding="utf-8"))
+            self.assertIn("input.txt", receipt_data["inputs"])
+            self.assertIn("report.md", receipt_data["outputs"])
+            self.assertIn("trace.jsonl", receipt_data["outputs"])
+            self.assertEqual(len(receipt_data["gates"]), 1)
+            self.assertTrue(receipt_data["gates"][0]["passed"])
+
+            # Tamper with output artifact -> caught!
+            report_file = res.workspace / "report.md"
+            original_report = report_file.read_text(encoding="utf-8")
+            report_file.write_text("# Tampered Report\n", encoding="utf-8")
+            ok_tampered, errs_tampered = verify_receipt(res.receipt_path)
+            self.assertFalse(ok_tampered)
+            self.assertTrue(any("report.md" in e for e in errs_tampered))
+            self.assertEqual(cli_main(["verify", str(res.workspace)]), 1)
+
+            # Restore output, tamper with receipt JSON itself -> caught!
+            report_file.write_text(original_report, encoding="utf-8")
+            receipt_data["approved"] = False
+            res.receipt_path.write_text(json.dumps(receipt_data), encoding="utf-8")
+            ok_self, errs_self = verify_receipt(res.receipt_path)
+            self.assertFalse(ok_self)
+            self.assertTrue(any("receipt_sha256 mismatch" in e for e in errs_self))
+
 
 if __name__ == "__main__":
     unittest.main()

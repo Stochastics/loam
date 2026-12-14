@@ -18,7 +18,7 @@ from loam.config import (
     save_user_config,
     load_user_config,
 )
-from loam.engine import WorkflowEngine, read_run_state
+from loam.engine import RECEIPT_FILENAME, WorkflowEngine, read_run_state, verify_receipt
 from loam.harness import Harness
 from loam.memory import append_memory, clear_memory, load_memory, project_memory_path
 from loam.skills import create_starter_skill, discover_skills, load_skills_block
@@ -135,9 +135,29 @@ def _summarize_trace_file(trace_path: Path) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
     if not events:
-        return {"path": trace_path, "workflow": "?", "approved": None, "stages": 0, "tools": 0, "gates": 0, "events": []}
-    start = next((e for e in events if e.get("event") == "run_start"), {})
+        return {
+            "path": trace_path,
+            "workflow": "?",
+            "approved": None,
+            "stages": 0,
+            "tools": 0,
+            "gates": 0,
+            "llm_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+            "duration_ms": 0.0,
+            "events": [],
+        }
+    start = next((e for e in events if e.get("event") in {"run_start", "run_resume"}), {})
     end = next((e for e in reversed(events) if e.get("event") == "run_end"), {})
+    llm_events = [e for e in events if e.get("event") == "llm_call"]
+    prompt_tokens = sum(int(e.get("prompt_tokens") or 0) for e in llm_events)
+    completion_tokens = sum(int(e.get("completion_tokens") or 0) for e in llm_events)
+    total_tokens = sum(int(e.get("total_tokens") or 0) for e in llm_events)
+    cost_usd = round(sum(float(e.get("cost_usd") or 0.0) for e in llm_events), 8)
+    duration_ms = float(end.get("duration_ms") or 0.0)
     return {
         "path": trace_path,
         "workflow": start.get("workflow", trace_path.parent.name),
@@ -147,12 +167,44 @@ def _summarize_trace_file(trace_path: Path) -> dict[str, Any]:
         "stages": sum(1 for e in events if e.get("event") == "stage_start"),
         "tools": sum(1 for e in events if e.get("event") == "tool_call"),
         "gates": sum(1 for e in events if e.get("event") == "gate"),
+        "llm_calls": len(llm_events),
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": total_tokens,
+        "cost_usd": cost_usd,
+        "duration_ms": duration_ms,
         "events": events,
     }
 
 
+def _cmd_verify(rest: list[str]) -> int:
+    if not rest:
+        print("Usage: loam verify <run_dir_or_receipt.json>", file=sys.stderr)
+        return 2
+    target = Path(rest[0]).expanduser().resolve()
+    if target.is_dir():
+        if (target / RECEIPT_FILENAME).is_file():
+            target = target / RECEIPT_FILENAME
+        elif (target / ".loam" / RECEIPT_FILENAME).is_file():
+            target = target / ".loam" / RECEIPT_FILENAME
+    ok, errors = verify_receipt(target)
+    if ok:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        sha = str(data.get("receipt_sha256") or "")[:16]
+        outputs = data.get("outputs") or {}
+        print(f"VERIFIED: {target}")
+        print(f"  receipt_sha256: {sha}... | outputs checked: {len(outputs)} | approved: {data.get('approved')}")
+        return 0
+    print(f"FAILED VERIFICATION: {target}", file=sys.stderr)
+    for err in errors:
+        print(f"  - {err}", file=sys.stderr)
+    return 1
+
+
 def _cmd_logs(rest: list[str]) -> int:
     cwd = Path.cwd().resolve()
+    if rest and rest[0] == "--verify":
+        return _cmd_verify(rest[1:])
     if rest:
         target = Path(rest[0]).expanduser()
         if target.is_dir():
@@ -162,14 +214,35 @@ def _cmd_logs(rest: list[str]) -> int:
             return 1
         info = _summarize_trace_file(target)
         print(f"Trace: {target}")
-        print(f"Workflow: {info['workflow']} | Stages: {info['stages']} | Tool calls: {info['tools']} | Approved: {info['approved']}\n")
+        dur_s = f"{info['duration_ms'] / 1000.0:.2f}s" if info["duration_ms"] else "n/a"
+        print(
+            f"Workflow: {info['workflow']} | Stages: {info['stages']} | LLM calls: {info['llm_calls']} | "
+            f"Tool calls: {info['tools']} | Approved: {info['approved']}"
+        )
+        print(
+            f"Tokens: {info['total_tokens']:,} (in={info['prompt_tokens']:,}, out={info['completion_tokens']:,}) | "
+            f"Cost: ${info['cost_usd']:.6f} | Duration: {dur_s}"
+        )
+        receipt_candidate = target.parent / RECEIPT_FILENAME
+        if receipt_candidate.is_file():
+            ok, errs = verify_receipt(receipt_candidate)
+            if ok:
+                rdata = json.loads(receipt_candidate.read_text(encoding="utf-8"))
+                print(f"Receipt: VERIFIED (sha256:{str(rdata.get('receipt_sha256', ''))[:16]}...)")
+            else:
+                print(f"Receipt: FAILED ({'; '.join(errs)})")
+        print()
         for ev in info["events"]:
             ts = str(ev.get("ts", ""))[11:19]
             kind = ev.get("event", "")
-            detail = {k: v for k, v in ev.items() if k not in {"ts", "event"}}
+            detail = {
+                k: v
+                for k, v in ev.items()
+                if k not in {"ts", "event", "prompt", "reply", "output"}
+            }
             compact = json.dumps(detail, ensure_ascii=False)
-            if len(compact) > 100:
-                compact = compact[:97] + "..."
+            if len(compact) > 110:
+                compact = compact[:107] + "..."
             print(f"  {ts}  {kind:16s} {compact}")
         return 0
 
@@ -184,12 +257,16 @@ def _cmd_logs(rest: list[str]) -> int:
         print("No trace.jsonl logs found yet (run any Loam workflow first).")
         return 0
 
-    print("Recent Loam Runs (pass a path to `loam logs <path>` for full timeline):\n")
+    print("Recent Loam Runs (pass a path to `loam logs <path>` for full audit timeline):\n")
     for p in candidates[:15]:
         info = _summarize_trace_file(p)
         status = "OK" if info["approved"] is True else ("WARN" if info["approved"] is False else "INCOMPLETE")
         rel = p.relative_to(cwd).as_posix() if p.is_relative_to(cwd) else str(p)
-        print(f"  [{status:10s}] {info['workflow']:12s} stages={info['stages']} tools={info['tools']:2d}  {info['ts']}  {rel}")
+        cost_str = f"${info['cost_usd']:.4f}" if info["cost_usd"] else "$0.0000"
+        print(
+            f"  [{status:10s}] {info['workflow']:12s} stages={info['stages']} tools={info['tools']:2d} "
+            f"tok={info['total_tokens']:6d} cost={cost_str}  {info['ts']}  {rel}"
+        )
     return 0
 
 
@@ -575,6 +652,15 @@ def _execute_workflow(
         print(f"Loam '{workflow.name}' complete! Workspace: {result.workspace}")
     if result.skipped_stages:
         print(f"  Resumed (skipped): {', '.join(result.skipped_stages)}")
+    if result.usage:
+        u = result.usage
+        print(
+            f"  Audit: {u.get('llm_calls', 0)} LLM call(s) | "
+            f"{u.get('total_tokens', 0):,} tokens (in={u.get('prompt_tokens', 0):,}, out={u.get('completion_tokens', 0):,}) | "
+            f"est. cost ${u.get('cost_usd', 0.0):.6f}"
+        )
+    if result.receipt_path is not None:
+        print(f"  Receipt: {result.receipt_path} (verify with `loam verify {result.workspace}`)")
     for art, ok in result.artifacts.items():
         print(f"  - {art:24s} [{'ok' if ok else 'missing'}]")
     if result.artifacts.get("index.html"):
@@ -590,7 +676,7 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     p.add_argument(
         "target",
         nargs="?",
-        help="Preset name, YAML path, or command (list | init | setup | logs | memory | skills | run).",
+        help="Preset name, YAML path, or command (list | init | setup | logs | verify | memory | skills | run).",
     )
     p.add_argument("rest", nargs="*", help="Task prompt, input file path, or subcommand args.")
     p.add_argument("-i", "--input", type=Path, help="Input file (e.g. CSV for aster/foxglove, doc for sage/reed).")
@@ -656,6 +742,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.target == "logs":
         return _cmd_logs(args.rest)
+
+    if args.target == "verify":
+        return _cmd_verify(args.rest)
 
     if args.target == "memory":
         return _cmd_memory(args.rest)

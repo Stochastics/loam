@@ -56,7 +56,7 @@ This document is an honest engineering audit of **what Loam has today**, **where
    * *Why:* External MCP servers (Postgres, SQLite, Slack) can hang on `readline()`; a timeout prevents a stalled server from freezing the whole crew.
 4. [x] **Add `--resume <run_dir>` per stage in `loam/engine.py` & `loam/cli.py`**
    * *Why:* Saves you whenever an upstream API flakes mid-run—and is the exact prerequisite for `loam replay` (#8).
-5. [ ] **Complete Auditability: full `trace.jsonl` (prompts, tool I/O, tokens, latency, USD cost) + `receipt.json` (SHA-256 hashes of inputs, outputs, model IDs & gate verdicts) + `loam logs` cost/audit view**
+5. [x] **Complete Auditability: full `trace.jsonl` (prompts, tool I/O, tokens, latency, USD cost) + `receipt.json` (SHA-256 hashes of inputs, outputs, model IDs & gate verdicts) + `loam logs` cost/audit view**
    * *Why:* Enterprise/regulated teams (legal, finance, healthcare) require a complete, verifiable record of *everything* an agent saw, called, and produced—and this is the exact plumbing needed for Evals (#6) and Model Racing (#8).
 6. [ ] **Declarative Eval Runner (`loam eval` + `evals/`) & Two-Vendor Adversarial Review Benchmarks**
    * *Why:* Turns Loam from "it looks good" into provable engineering—runs YAML eval suites with deterministic + rubric graders to measure accuracy, seeded-bug catch rates (single-model vs. cross-model), latency, and USD cost across models.
