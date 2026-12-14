@@ -18,7 +18,7 @@ from loam.config import (
     save_user_config,
     load_user_config,
 )
-from loam.engine import WorkflowEngine
+from loam.engine import WorkflowEngine, read_run_state
 from loam.harness import Harness
 from loam.memory import append_memory, clear_memory, load_memory, project_memory_path
 from loam.skills import create_starter_skill, discover_skills, load_skills_block
@@ -471,6 +471,8 @@ def _execute_workflow(
     out_dir: Path,
     stream: bool,
     auto_approve: bool,
+    resume_dir: Path | None = None,
+    from_stage: str | None = None,
 ) -> int:
     spinner_holder: dict[str, ThinkingSpinner] = {}
     approve_all = auto_approve
@@ -552,6 +554,8 @@ def _execute_workflow(
             cwd=Path.cwd(),
             out_dir=out_dir,
             variables={"test_cmd": test_cmd},
+            resume_dir=resume_dir,
+            from_stage=from_stage,
         )
     except KeyboardInterrupt:
         on_wait_end("")
@@ -565,8 +569,12 @@ def _execute_workflow(
     print(f"\n{'=' * 72}")
     if not result.approved:
         print(f"WARNING: Workflow '{workflow.name}' finished with unapproved gates/reviews.")
+        if workflow.workspace == "run_dir" or resume_dir is not None:
+            print(f"Resume from last completed stage with:\n  loam --resume {result.workspace}")
     else:
         print(f"Loam '{workflow.name}' complete! Workspace: {result.workspace}")
+    if result.skipped_stages:
+        print(f"  Resumed (skipped): {', '.join(result.skipped_stages)}")
     for art, ok in result.artifacts.items():
         print(f"  - {art:24s} [{'ok' if ok else 'missing'}]")
     if result.artifacts.get("index.html"):
@@ -601,6 +609,18 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     )
     p.add_argument("--test-cmd", default="", help="Shell command for deterministic test gates (e.g. 'pytest').")
     p.add_argument("--out-dir", type=Path, default=Path("runs"), help="Output folder for run_dir workflows.")
+    p.add_argument(
+        "--resume",
+        type=Path,
+        default=None,
+        help="Resume an interrupted run_dir folder from its last completed stage.",
+    )
+    p.add_argument(
+        "--from",
+        dest="from_stage",
+        default=None,
+        help="With --resume, re-run starting at this specific stage id (invalidates it and later stages).",
+    )
     p.add_argument("--no-stream", action="store_true", help="Disable token streaming.")
     p.add_argument("-y", "--yes", action="store_true", help="Auto-approve write/edit/command tool calls.")
     return p
@@ -610,6 +630,22 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     parser = _build_run_parser("loam")
     args = parser.parse_args(argv)
+
+    if not args.target and args.resume is not None:
+        resume_path = args.resume.expanduser().resolve()
+        if not resume_path.is_dir():
+            print(f"Error: resume directory not found: {resume_path}", file=sys.stderr)
+            return 2
+        saved_state = read_run_state(resume_path)
+        inferred_wf = str(saved_state.get("workflow") or "").strip()
+        if not inferred_wf:
+            print(
+                f"Error: could not infer workflow from {resume_path}. "
+                "Specify the preset or YAML explicitly (e.g. loam aster --resume <run_dir>).",
+                file=sys.stderr,
+            )
+            return 2
+        args.target = inferred_wf
 
     if not args.target or args.target == "list":
         return _cmd_list()
@@ -675,7 +711,7 @@ def main(argv: list[str] | None = None) -> int:
 
     extra_skills = tuple(args.skill or ())
 
-    if workflow.interactive_agent and not task and input_path is None:
+    if workflow.interactive_agent and not task and input_path is None and args.resume is None:
         return _run_interactive_repl(
             workflow,
             model=model,
@@ -697,6 +733,8 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out_dir,
         stream=not args.no_stream,
         auto_approve=args.yes,
+        resume_dir=args.resume,
+        from_stage=args.from_stage,
     )
 
 

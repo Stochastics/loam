@@ -102,6 +102,91 @@ class TestEngine(unittest.TestCase):
             self.assertTrue(res.approved)
             self.assertTrue((Path(tmp) / "ok.txt").exists())
 
+    @patch("loam.harness.litellm.completion")
+    def test_resume_skips_completed_stages_and_supports_from_stage(self, mock_completion) -> None:
+        with TemporaryDirectory() as tmp:
+            wf_path = Path(tmp, "three_step.yaml")
+            wf_path.write_text(
+                "name: three_step\nworkspace: run_dir\n"
+                "agents:\n  worker:\n    tools: [write_file]\n    prompt: work\n"
+                "stages:\n"
+                "  - id: step1\n    type: single\n    agent: worker\n    prompt: 's1: {task}'\n"
+                "  - id: step2\n    type: single\n    agent: worker\n    prompt: 's2: {stage_step1}'\n"
+                "  - id: step3\n    type: single\n    agent: worker\n    prompt: 's3: {stage_step2}'\n"
+                "artifacts: [out.txt]\n",
+                encoding="utf-8",
+            )
+            wf = load_workflow(wf_path)
+            out_dir = Path(tmp, "runs")
+
+            # Run 1: step1 succeeds, step2 crashes mid-run
+            mock_completion.side_effect = [
+                _sync_resp("step1 done"),
+                RuntimeError("simulated provider crash"),
+            ]
+            engine = WorkflowEngine(wf, default_model="openai/gpt-4o", stream=False, auto_approve=True)
+            with self.assertRaises(RuntimeError):
+                engine.run(task="build report", cwd=Path(tmp), out_dir=out_dir)
+
+            run_dirs = [p for p in out_dir.iterdir() if p.is_dir()]
+            self.assertEqual(len(run_dirs), 1)
+            run_dir = run_dirs[0]
+            state = json.loads((run_dir / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(state["completed_stages"], ["step1"])
+
+            # Run 2: resume skips step1, runs step2 + step3
+            mock_completion.side_effect = [
+                _sync_resp("step2 done"),
+                _sync_resp("", [_tc("c1", "write_file", {"path": "out.txt", "content": "final"})]),
+                _sync_resp("step3 done"),
+            ]
+            res2 = engine.run(cwd=Path(tmp), resume_dir=run_dir)
+            self.assertTrue(res2.approved)
+            self.assertEqual(res2.skipped_stages, ["step1"])
+            self.assertTrue(res2.artifacts["out.txt"])
+            self.assertEqual(res2.stage_outputs["step1"], "step1 done")
+            self.assertEqual(res2.stage_outputs["step3"], "step3 done")
+
+            # Run 3: --from step3 skips step1 + step2 and re-runs only step3
+            mock_completion.side_effect = [_sync_resp("step3 redone")]
+            res3 = engine.run(cwd=Path(tmp), resume_dir=run_dir, from_stage="step3")
+            self.assertEqual(res3.skipped_stages, ["step1", "step2"])
+            self.assertEqual(res3.stage_outputs["step3"], "step3 redone")
+
+            # Invalid from_stage raises ValueError
+            with self.assertRaises(ValueError):
+                engine.run(cwd=Path(tmp), resume_dir=run_dir, from_stage="nonexistent")
+
+    @patch("loam.harness.litellm.completion")
+    def test_cli_resume_auto_infers_workflow(self, mock_completion) -> None:
+        from loam.cli import main as cli_main
+
+        with TemporaryDirectory() as tmp:
+            run_dir = Path(tmp, "runs", "20261214_sage_demo")
+            run_dir.mkdir(parents=True)
+            (run_dir / "state.json").write_text(
+                json.dumps(
+                    {
+                        "workflow": "sage",
+                        "task": "Evaluate DuckDB",
+                        "completed_stages": ["research_debate"],
+                        "stage_outputs": {"research_debate": "OUTLINE_LOCKED"},
+                        "ctx": {},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (run_dir / "outline.md").write_text("# Outline\n", encoding="utf-8")
+            (run_dir / "meeting_transcript.md").write_text("# Transcript\n", encoding="utf-8")
+
+            mock_completion.side_effect = [
+                _sync_resp("", [_tc("c1", "write_file", {"path": "brief.md", "content": "# Brief"})]),
+                _sync_resp("Wrote brief.md."),
+            ]
+            code = cli_main(["--resume", str(run_dir), "--model", "openai/gpt-4o", "--no-stream", "-y"])
+            self.assertEqual(code, 0)
+            self.assertTrue((run_dir / "brief.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

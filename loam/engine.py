@@ -48,6 +48,59 @@ class RunResult:
     approved: bool = True
     stage_outputs: dict[str, str] = field(default_factory=dict)
     artifacts: dict[str, bool] = field(default_factory=dict)
+    skipped_stages: list[str] = field(default_factory=list)
+
+
+STATE_FILENAME = "state.json"
+
+
+def read_run_state(run_dir: Path) -> dict[str, Any]:
+    """Read saved run state from state.json (or fall back to trace.jsonl metadata)."""
+    state_path = run_dir / STATE_FILENAME
+    if state_path.is_file():
+        try:
+            raw = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return raw
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    # Fallback for older run folders created before state.json existed
+    state: dict[str, Any] = {
+        "workflow": "",
+        "task": "",
+        "completed_stages": [],
+        "stage_outputs": {},
+        "ctx": {},
+    }
+    trace_path = run_dir / "trace.jsonl"
+    if trace_path.is_file():
+        completed: list[str] = []
+        for line in trace_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            etype = ev.get("event")
+            if etype == "run_start":
+                state["workflow"] = str(ev.get("workflow") or "")
+                state["task"] = str(ev.get("task") or "")
+            elif etype == "stage_end" and ev.get("approved", True):
+                sid = str(ev.get("stage") or "")
+                if sid and sid not in completed:
+                    completed.append(sid)
+        state["completed_stages"] = completed
+    return state
+
+
+def _write_run_state(state_path: Path, state: dict[str, Any]) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = state_path.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp_path.replace(state_path)
 
 
 class WorkflowEngine:
@@ -216,20 +269,81 @@ class WorkflowEngine:
         cwd: Path | None = None,
         out_dir: Path | None = None,
         variables: dict[str, str] | None = None,
+        resume_dir: Path | None = None,
+        from_stage: str | None = None,
     ) -> RunResult:
         base_cwd = (cwd or Path.cwd()).resolve()
         base_out = (out_dir or base_cwd / "runs").resolve()
-        workspace, prep_vars = self._prepare_workspace(
-            cwd=base_cwd, out_dir=base_out, input_path=input_path
-        )
+
+        valid_stage_ids = [st.id for st in self.workflow.stages]
+        if from_stage is not None and from_stage not in valid_stage_ids:
+            raise ValueError(
+                f"Unknown stage '{from_stage}' for workflow '{self.workflow.name}'. "
+                f"Valid stages: {', '.join(valid_stage_ids)}"
+            )
+
+        resumed_state: dict[str, Any] = {}
+        completed_stages: list[str] = []
+        saved_outputs: dict[str, str] = {}
+        prep_vars: dict[str, str] = {}
+
+        if resume_dir is not None:
+            workspace = resume_dir.expanduser().resolve()
+            if not workspace.is_dir():
+                raise FileNotFoundError(f"Resume directory not found: {workspace}")
+            resumed_state = read_run_state(workspace)
+            saved_wf = str(resumed_state.get("workflow") or "")
+            if saved_wf and saved_wf != self.workflow.name:
+                raise ValueError(
+                    f"Cannot resume '{workspace.name}' (workflow '{saved_wf}') "
+                    f"with workflow '{self.workflow.name}'."
+                )
+            if not task:
+                task = str(resumed_state.get("task") or "")
+            saved_ctx = resumed_state.get("ctx")
+            if isinstance(saved_ctx, dict):
+                prep_vars.update({str(k): str(v) for k, v in saved_ctx.items()})
+            if "data_preview" not in prep_vars and (workspace / "data_preview.md").is_file():
+                prep_vars["data_preview"] = (workspace / "data_preview.md").read_text(encoding="utf-8")
+            if "input_file" not in prep_vars and (workspace / "data.csv").is_file():
+                prep_vars["input_file"] = "data.csv"
+            raw_completed = resumed_state.get("completed_stages")
+            if isinstance(raw_completed, list):
+                completed_stages = [str(s) for s in raw_completed if str(s) in valid_stage_ids]
+            raw_outputs = resumed_state.get("stage_outputs")
+            if isinstance(raw_outputs, dict):
+                saved_outputs = {str(k): str(v) for k, v in raw_outputs.items()}
+            if from_stage is not None:
+                cut_idx = valid_stage_ids.index(from_stage)
+                allowed_prefix = set(valid_stage_ids[:cut_idx])
+                completed_stages = [s for s in completed_stages if s in allowed_prefix]
+        else:
+            workspace, prep_vars = self._prepare_workspace(
+                cwd=base_cwd, out_dir=base_out, input_path=input_path
+            )
 
         trace_path = (
             workspace / "trace.jsonl"
-            if self.workflow.workspace == "run_dir"
+            if self.workflow.workspace == "run_dir" or resume_dir is not None
             else workspace / ".loam" / "trace.jsonl"
         )
+        state_path = (
+            workspace / STATE_FILENAME
+            if self.workflow.workspace == "run_dir" or resume_dir is not None
+            else workspace / ".loam" / STATE_FILENAME
+        )
         trace = TraceLogger(trace_path)
-        trace.log("run_start", workflow=self.workflow.name, workspace=str(workspace), task=task)
+        if resume_dir is not None:
+            trace.log(
+                "run_resume",
+                workflow=self.workflow.name,
+                workspace=str(workspace),
+                task=task,
+                skipped_stages=completed_stages,
+                from_stage=from_stage,
+            )
+        else:
+            trace.log("run_start", workflow=self.workflow.name, workspace=str(workspace), task=task)
 
         ctx: dict[str, str] = {
             "task": task or "(no explicit task provided)",
@@ -240,6 +354,26 @@ class WorkflowEngine:
             **prep_vars,
             **(variables or {}),
         }
+        for sid, out in saved_outputs.items():
+            if sid in completed_stages:
+                ctx[f"stage_{sid}"] = out
+        if (workspace / "model.json").exists():
+            ctx["model_schema"] = summarize_model_schema(workspace / "model.json")
+
+        persisted_state: dict[str, Any] = {
+            "workflow": self.workflow.name,
+            "task": task,
+            "completed_stages": list(completed_stages),
+            "stage_outputs": {k: v for k, v in saved_outputs.items() if k in completed_stages},
+            "ctx": {
+                k: v
+                for k, v in prep_vars.items()
+                if k in {"input_file", "data_preview", "test_cmd"}
+            },
+        }
+        if ctx.get("test_cmd"):
+            persisted_state["ctx"]["test_cmd"] = ctx["test_cmd"]
+        _write_run_state(state_path, persisted_state)
 
         memory_block = (
             load_memory(base_cwd, extra_files=self.workflow.memory_files)
@@ -269,26 +403,42 @@ class WorkflowEngine:
             stage_by_id = {st.id: st for st in self.workflow.stages}
 
             for stage in self.workflow.stages:
+                if stage.id in completed_stages:
+                    if self.on_stage is not None:
+                        self.on_stage(f"Stage: {stage.id} ({stage.type}) [skipped — resumed]")
+                    trace.log("stage_skipped", stage=stage.id, type=stage.type, reason="resumed")
+                    prev_out = saved_outputs.get(stage.id, "")
+                    result.stage_outputs[stage.id] = prev_out
+                    result.skipped_stages.append(stage.id)
+                    ctx[f"stage_{stage.id}"] = prev_out
+                    if (workspace / "model.json").exists():
+                        ctx["model_schema"] = summarize_model_schema(workspace / "model.json")
+                    continue
+
                 if self.on_stage is not None:
                     self.on_stage(f"Stage: {stage.id} ({stage.type})")
                 trace.log("stage_start", stage=stage.id, type=stage.type)
 
+                stage_ok = True
+                stage_out = ""
                 if stage.type == "single":
-                    out = self._run_single(stage, agents_map, workspace, ctx, trace)
-                    result.stage_outputs[stage.id] = out
-                    ctx[f"stage_{stage.id}"] = out
+                    stage_out = self._run_single(stage, agents_map, workspace, ctx, trace)
+                    result.stage_outputs[stage.id] = stage_out
+                    ctx[f"stage_{stage.id}"] = stage_out
 
                 elif stage.type == "debate":
-                    out = self._run_debate(stage, agents_map, workspace, ctx, trace)
-                    result.stage_outputs[stage.id] = out
-                    ctx[f"stage_{stage.id}"] = out
+                    stage_out = self._run_debate(stage, agents_map, workspace, ctx, trace)
+                    result.stage_outputs[stage.id] = stage_out
+                    ctx[f"stage_{stage.id}"] = stage_out
 
                 elif stage.type == "gate":
                     passed, report = self._run_gate(stage, stage_by_id, agents_map, workspace, ctx, trace)
+                    stage_out = report
                     result.stage_outputs[stage.id] = report
                     ctx[f"stage_{stage.id}"] = report
                     if not passed:
                         result.approved = False
+                        stage_ok = False
 
                 elif stage.type == "parallel_review":
                     approved, report = self._run_parallel_review(
@@ -301,10 +451,19 @@ class WorkflowEngine:
                         memory_block=memory_block,
                         mcp_manager=mcp_manager,
                     )
+                    stage_out = report
                     result.stage_outputs[stage.id] = report
                     ctx[f"stage_{stage.id}"] = report
                     if not approved:
                         result.approved = False
+                        stage_ok = False
+
+                trace.log("stage_end", stage=stage.id, type=stage.type, approved=stage_ok)
+                if stage_ok:
+                    if stage.id not in persisted_state["completed_stages"]:
+                        persisted_state["completed_stages"].append(stage.id)
+                    persisted_state["stage_outputs"][stage.id] = stage_out
+                    _write_run_state(state_path, persisted_state)
 
                 # Refresh dynamic workspace snapshots between stages
                 if self.workflow.workspace == "cwd":
