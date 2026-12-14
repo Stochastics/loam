@@ -10,6 +10,7 @@ Keep the core harness tiny (~600–1,000 LOC) and push extensibility to **clean,
 - [ ] **Complete Auditability (`trace.jsonl` + `receipt.json`)** — full tamper-evident record of every run: exact prompts/responses, tool inputs/outputs, model versions, tokens, latency, USD cost, gate verdicts, and SHA-256 hashes of every input & output artifact.
 - [ ] **Built-in Evals (`loam eval` + `evals/`)** — declarative YAML eval suites with deterministic & rubric graders measuring accuracy, seeded-bug catch rate (single-model vs. cross-model), latency, and cost per run.
 - [x] **Stage Resuming (`--resume`)** — resume interrupted `run_dir` workflows (`aster`, `foxglove`, `sage`, `reed`) from any completed stage (plus `--from <stage>` to re-run from a specific stage).
+- [ ] **Nitty-Gritty Architecture & Code Study PDF** — deep-dive printable engineering guide walking through every module, control loop, data flow, and verification gate once Phase 1 lands.
 
 ## Infinite Extensibility (SQL, APIs & Custom Tools)
 - [x] **MCP Server Support (`mcp_servers:` in YAML)** — zero-dependency stdio JSON-RPC 2.0 MCP client in `loam/mcp.py`; plug in Postgres, SQLite, Snowflake, Slack, GitHub, etc. with 3 lines of YAML.

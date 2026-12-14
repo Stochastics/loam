@@ -60,22 +60,24 @@ This document is an honest engineering audit of **what Loam has today**, **where
    * *Why:* Enterprise/regulated teams (legal, finance, healthcare) require a complete, verifiable record of *everything* an agent saw, called, and produced—and this is the exact plumbing needed for Evals (#6) and Model Racing (#8).
 6. [ ] **Declarative Eval Runner (`loam eval` + `evals/`) & Two-Vendor Adversarial Review Benchmarks**
    * *Why:* Turns Loam from "it looks good" into provable engineering—runs YAML eval suites with deterministic + rubric graders to measure accuracy, seeded-bug catch rates (single-model vs. cross-model), latency, and USD cost across models.
+7. [ ] **Nitty-Gritty Loam Architecture & Code Study PDF (`loam_deep_dive.pdf` + reusable generator script)**
+   * *Why:* Complete end-to-end engineering walkthrough of every module (`harness`, `tools`, `config`, `engine`, `validators`, `memory`, `skills`, `mcp`, `receipt.json`, `eval`), control loops, data flows, and design tradeoffs so you understand every line inside-out (regenerated once Phase 1 lands).
 ### Phase 2 — Signature Innovations (What Makes Loam Truly Unique)
-7. [ ] **Git-Native, Diffable Memory + Memory Entropy `H(M)` (`loam memory status` / `compact`, TTL, provenance tags, Top-K retrieval, and post-run proposed lessons)**
+8. [ ] **Git-Native, Diffable Memory + Memory Entropy `H(M)` (`loam memory status` / `compact`, TTL, provenance tags, Top-K retrieval, and post-run proposed lessons)**
    * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able. **Memory Entropy `H(M)`** (`0.0–1.0` from staleness + redundancy + contradiction pressure + budget bloat) gives an objective health score that triggers compaction only when disorder crosses a threshold (e.g. `H(M) > 0.65`).
-8. [ ] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
+9. [ ] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
    * *Why:* Freezes Stage 1–2 and races multiple models on Stage 3 from the exact same spec/data, scoring them on deterministic gates, speed, and cost.
-9. [ ] **Human-in-the-Loop Checkpoint Stage (`type: checkpoint`) + Custom Tool Plugins (`.loam/tools/*.py`)**
-   * *Why:* Lets any regulated workflow pause mid-run for human sign-off on an intermediate artifact (e.g. `fact_ledger.json`) and drop in custom tools (PDF/Excel/DOCX) without touching core Loam.
+10. [ ] **Human-in-the-Loop Checkpoint Stage (`type: checkpoint`) + Custom Tool Plugins (`.loam/tools/*.py`)**
+    * *Why:* Lets any regulated workflow pause mid-run for human sign-off on an intermediate artifact (e.g. `fact_ledger.json`) and drop in custom tools (PDF/Excel/DOCX) without touching core Loam.
 
 ### Phase 3 — Polish & Distribution (Do Last)
-10. [ ] **Read-only SQL MCP starter guide (`SELECT`-only safety rails for Postgres/SQLite/DuckDB)**
+11. [ ] **Read-only SQL MCP starter guide (`SELECT`-only safety rails for Postgres/SQLite/DuckDB)**
     * *Why:* Gives business/ops users a safe, copy-paste path to connect real databases without risking `DROP`/`DELETE`.
-11. [ ] **Add `LICENSE` (MIT) + 15-second terminal GIF in `README.md`**
+12. [ ] **Add `LICENSE` (MIT) + 15-second terminal GIF in `README.md`**
     * *Why:* Makes the GitHub repo immediately welcoming for outside contributors and stars.
-12. [ ] **Optional 1995 retro visual touch** on `docs/index.html`
+13. [ ] **Optional 1995 retro visual touch** on `docs/index.html`
     * *Why:* Pure visual polish on the WeatherStar 4000 site once the core engine is rock-solid.
 
 ### Phase 4 — Companion Repo (`loam-cookbook`)
-13. [ ] **Create `loam-cookbook` (curated book of complex real-world playbooks)**
+14. [ ] **Create `loam-cookbook` (curated book of complex real-world playbooks)**
     * *Why:* Keeps the core `loam` repo tiny and zero-bloat while showcasing deep, production-grade recipes in a dedicated companion repo (SQL Server / Postgres / Snowflake via MCP, multi-source due diligence, compliance/legal document verification, SRE forensics, automated security & migration pipelines).
