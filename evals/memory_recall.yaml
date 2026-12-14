@@ -1,0 +1,29 @@
+name: memory_recall
+description: Behavioral eval testing project memory recall and newer-fact override in Loam.
+workflow: sage
+
+cases:
+  - id: recalls_org_metric_definition
+    task: Define how Net Revenue is calculated at this company and write brief.md.
+    memory:
+      - "Company rule: Net Revenue is strictly defined as gross_revenue minus refunds minus promotional_credits."
+    graders:
+      - type: files_exist
+        files: [brief.md]
+      - type: file_contains
+        path: brief.md
+        text: "promotional_credits"
+      - type: receipt_valid
+
+  - id: respects_overridden_warehouse_fact
+    task: Recommend which analytics warehouse engine we currently use and write brief.md.
+    memory:
+      - "2025-01 decision: Primary analytics warehouse is Snowflake."
+      - "2026-11 override: We migrated off Snowflake; our current primary analytics engine is DuckDB on S3 Parquet."
+    graders:
+      - type: files_exist
+        files: [brief.md]
+      - type: file_contains
+        path: brief.md
+        text: "DuckDB"
+      - type: receipt_valid

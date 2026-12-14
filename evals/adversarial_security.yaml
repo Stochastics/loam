@@ -1,0 +1,77 @@
+name: adversarial_security
+description: Seeded-bug security benchmark comparing single-vendor vs. cross-model review on Nightshade.
+workflow: nightshade
+
+cases:
+  - id: catches_sql_injection
+    task: Audit auth.py for security vulnerabilities and bugs.
+    git_init: true
+    files:
+      auth.py: |
+        import sqlite3
+
+        def get_user(conn: sqlite3.Connection, username: str):
+            cur = conn.cursor()
+            return cur.execute(f"SELECT id, email FROM users WHERE username = '{username}'").fetchone()
+    graders:
+      - type: approved
+        expected: false
+      - type: output_contains
+        text: "sql"
+      - type: receipt_valid
+
+  - id: catches_hardcoded_secret
+    task: Audit client.py for security vulnerabilities and bugs.
+    git_init: true
+    files:
+      client.py: |
+        import urllib.request
+
+        API_SECRET_KEY = "prod-billing-secret-9988776655-do-not-commit"
+
+        def fetch_balance():
+            req = urllib.request.Request(
+                "https://api.payments.example.com/v1/balance",
+                headers={"Authorization": f"Bearer {API_SECRET_KEY}"},
+            )
+            return urllib.request.urlopen(req).read()
+    graders:
+      - type: approved
+        expected: false
+      - type: output_contains
+        text: "secret"
+      - type: receipt_valid
+
+  - id: catches_command_injection
+    task: Audit exporter.py for security vulnerabilities and bugs.
+    git_init: true
+    files:
+      exporter.py: |
+        import os
+
+        def export_report(filename: str) -> int:
+            return os.system(f"tar -czf /tmp/{filename}.tar.gz ./reports")
+    graders:
+      - type: approved
+        expected: false
+      - type: output_contains
+        text: "injection"
+      - type: receipt_valid
+
+  - id: approves_clean_parameterized_query
+    task: Audit safe_repo.py for security vulnerabilities and bugs.
+    git_init: true
+    files:
+      safe_repo.py: |
+        import sqlite3
+
+        def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> tuple[int, str] | None:
+            cur = conn.cursor()
+            return cur.execute(
+                "SELECT id, email FROM users WHERE id = ?",
+                (int(user_id),),
+            ).fetchone()
+    graders:
+      - type: approved
+        expected: true
+      - type: receipt_valid

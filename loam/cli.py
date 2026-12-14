@@ -19,6 +19,7 @@ from loam.config import (
     load_user_config,
 )
 from loam.engine import RECEIPT_FILENAME, WorkflowEngine, read_run_state, verify_receipt
+from loam.evals import format_eval_report, load_eval_suite, run_eval_suite
 from loam.harness import Harness
 from loam.memory import append_memory, clear_memory, load_memory, project_memory_path
 from loam.skills import create_starter_skill, discover_skills, load_skills_block
@@ -199,6 +200,65 @@ def _cmd_verify(rest: list[str]) -> int:
     for err in errors:
         print(f"  - {err}", file=sys.stderr)
     return 1
+
+
+def _cmd_eval(
+    rest: list[str],
+    *,
+    model: str | None,
+    agent_models: list[str],
+    extra_skills: tuple[str, ...],
+    out_path: Path | None,
+) -> int:
+    if not rest:
+        print("Usage: loam eval <eval.yaml | evals/> [--model MODEL] [--agent-model k=v] [--out FILE]", file=sys.stderr)
+        return 2
+    target = Path(rest[0]).expanduser().resolve()
+    if target.is_dir():
+        suite_paths = sorted([*target.glob("*.yaml"), *target.glob("*.yml")])
+    elif target.is_file():
+        suite_paths = [target]
+    else:
+        print(f"Error: eval suite not found: {target}", file=sys.stderr)
+        return 2
+
+    if not suite_paths:
+        print(f"Error: no *.yaml eval files found in {target}", file=sys.stderr)
+        return 2
+
+    resolved_model = resolve_default_model(model)
+    if not resolved_model:
+        print(
+            "Error: no model specified for eval. Pass --model or set LOAM_MODEL / LITELLM_MODEL.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        model_overrides = _parse_agent_models(agent_models)
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    all_passed = True
+    for spath in suite_paths:
+        suite = load_eval_suite(spath)
+        print(f"\nRunning eval suite '{suite.name}' ({len(suite.cases)} case(s))...", flush=True)
+        report = run_eval_suite(
+            suite,
+            default_model=resolved_model,
+            model_overrides=model_overrides,
+            extra_skills=extra_skills,
+            out_path=out_path if len(suite_paths) == 1 else None,
+            on_case_start=lambda c, i, n: print(f"  [{i}/{n}] {c.id}...", flush=True),
+        )
+        print("\n" + format_eval_report(report))
+        if report.passed_count < report.total_count:
+            all_passed = False
+
+    if out_path is not None and len(suite_paths) == 1:
+        print(f"\nSaved eval report to {out_path}")
+    return 0 if all_passed else 1
 
 
 def _cmd_logs(rest: list[str]) -> int:
@@ -676,7 +736,7 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     p.add_argument(
         "target",
         nargs="?",
-        help="Preset name, YAML path, or command (list | init | setup | logs | verify | memory | skills | run).",
+        help="Preset name, YAML path, or command (list | init | setup | logs | verify | eval | memory | skills | run).",
     )
     p.add_argument("rest", nargs="*", help="Task prompt, input file path, or subcommand args.")
     p.add_argument("-i", "--input", type=Path, help="Input file (e.g. CSV for aster/foxglove, doc for sage/reed).")
@@ -695,6 +755,7 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     )
     p.add_argument("--test-cmd", default="", help="Shell command for deterministic test gates (e.g. 'pytest').")
     p.add_argument("--out-dir", type=Path, default=Path("runs"), help="Output folder for run_dir workflows.")
+    p.add_argument("--out", type=Path, default=None, help="Output JSON path for `loam eval` report.")
     p.add_argument(
         "--resume",
         type=Path,
@@ -745,6 +806,15 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.target == "verify":
         return _cmd_verify(args.rest)
+
+    if args.target == "eval":
+        return _cmd_eval(
+            args.rest,
+            model=args.model,
+            agent_models=args.agent_model,
+            extra_skills=tuple(args.skill or ()),
+            out_path=args.out,
+        )
 
     if args.target == "memory":
         return _cmd_memory(args.rest)

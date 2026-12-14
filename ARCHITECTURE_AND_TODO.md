@@ -58,7 +58,7 @@ This document is an honest engineering audit of **what Loam has today**, **where
    * *Why:* Saves you whenever an upstream API flakes mid-run—and is the exact prerequisite for `loam replay` (#8).
 5. [x] **Complete Auditability: full `trace.jsonl` (prompts, tool I/O, tokens, latency, USD cost) + `receipt.json` (SHA-256 hashes of inputs, outputs, model IDs & gate verdicts) + `loam logs` cost/audit view**
    * *Why:* Enterprise/regulated teams (legal, finance, healthcare) require a complete, verifiable record of *everything* an agent saw, called, and produced—and this is the exact plumbing needed for Evals (#6) and Model Racing (#8).
-6. [ ] **Declarative Eval Runner (`loam eval` + `evals/`) & Two-Vendor Adversarial Review Benchmarks**
+6. [x] **Declarative Eval Runner (`loam eval` + `evals/`) & Two-Vendor Adversarial Review Benchmarks**
    * *Why:* Turns Loam from "it looks good" into provable engineering—runs YAML eval suites with deterministic + rubric graders to measure accuracy, seeded-bug catch rates (single-model vs. cross-model), latency, and USD cost across models.
 7. [ ] **Nitty-Gritty Loam Architecture & Code Study PDF (`loam_deep_dive.pdf` + reusable generator script)**
    * *Why:* Complete end-to-end engineering walkthrough of every module (`harness`, `tools`, `config`, `engine`, `validators`, `memory`, `skills`, `mcp`, `receipt.json`, `eval`), control loops, data flows, and design tradeoffs so you understand every line inside-out (regenerated once Phase 1 lands).
