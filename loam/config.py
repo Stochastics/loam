@@ -9,7 +9,7 @@ from typing import Any
 import yaml
 
 from loam.mcp import MCPServerConfig
-from loam.tools import ALL_TOOL_NAMES
+from loam.tools import ALL_TOOL_NAMES, load_plugin_tools
 
 PRESETS_DIR = Path(__file__).resolve().parent / "presets"
 USER_CONFIG_PATH = Path.home() / ".config" / "loam" / "config.json"
@@ -165,12 +165,18 @@ def load_workflow(path: Path) -> WorkflowConfig:
     if not isinstance(raw_agents, dict) or not raw_agents:
         raise ValueError(f"Workflow '{name}' must define at least one agent under 'agents:'.")
 
+    plugin_names: set[str] = set()
+    for candidate_root in dict.fromkeys([path.resolve().parent, Path.cwd().resolve()]):
+        for pt in load_plugin_tools(candidate_root):
+            plugin_names.add(pt.name)
+    known_tools = ALL_TOOL_NAMES | plugin_names
+
     agents: dict[str, AgentConfig] = {}
     for agent_id, cfg in raw_agents.items():
         if not isinstance(cfg, dict):
             raise ValueError(f"Agent '{agent_id}' in {path} must be a mapping.")
         tools_list = tuple(cfg.get("tools") or ("list_files", "glob_files", "grep_files", "read_file"))
-        unknown = [t for t in tools_list if t not in ALL_TOOL_NAMES]
+        unknown = [t for t in tools_list if t not in known_tools]
         if unknown:
             raise ValueError(f"Agent '{agent_id}' references unknown tool(s): {', '.join(unknown)}")
         agents[str(agent_id)] = AgentConfig(
@@ -188,7 +194,7 @@ def load_workflow(path: Path) -> WorkflowConfig:
     if not isinstance(raw_stages, list) or not raw_stages:
         raise ValueError(f"Workflow '{name}' must define at least one stage under 'stages:'.")
 
-    valid_stage_types = {"single", "debate", "gate", "parallel_review"}
+    valid_stage_types = {"single", "debate", "gate", "parallel_review", "checkpoint"}
     stages: list[StageConfig] = []
     for idx, st in enumerate(raw_stages):
         if not isinstance(st, dict):

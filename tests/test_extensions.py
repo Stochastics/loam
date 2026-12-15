@@ -285,6 +285,90 @@ class TestExtensions(unittest.TestCase):
             # Confirm reflect did NOT auto-write to memory.md
             self.assertNotIn("node --check", mem_file.read_text(encoding="utf-8"))
 
+    @patch("loam.harness.litellm.completion")
+    def test_checkpoint_stage_pauses_and_resumes_and_custom_tool_plugin_runs(self, mock_completion) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            # 1) Create a custom tool plugin in .loam/tools/calc_plugin.py
+            tools_dir = cwd / ".loam" / "tools"
+            tools_dir.mkdir(parents=True)
+            (tools_dir / "calc_plugin.py").write_text(
+                "from pathlib import Path\n"
+                "from loam.tools import Tool\n\n"
+                "def register_tools(root: Path):\n"
+                "    def compute_ltv(loan: float, value: float) -> str:\n"
+                "        return f'LTV={loan / value * 100:.2f}%'\n"
+                "    return [Tool(\n"
+                "        name='compute_ltv',\n"
+                "        description='Compute loan-to-value percentage.',\n"
+                "        parameters={'type': 'object', 'properties': {'loan': {'type': 'number'}, 'value': {'type': 'number'}}, 'required': ['loan', 'value']},\n"
+                "        handler=compute_ltv,\n"
+                "    )]\n",
+                encoding="utf-8",
+            )
+
+            # 2) Workflow using the custom plugin tool + a human checkpoint stage
+            wf_path = cwd / "deal.yaml"
+            wf_path.write_text(
+                "name: deal\nworkspace: run_dir\n"
+                "agents:\n"
+                "  analyst:\n"
+                "    tools: [compute_ltv, write_file]\n"
+                "    prompt: Analyze the deal.\n"
+                "stages:\n"
+                "  - id: extract\n"
+                "    type: single\n"
+                "    agent: analyst\n"
+                "    prompt: 'Extract metrics for {task}'\n"
+                "  - id: signoff\n"
+                "    type: checkpoint\n"
+                "    message: 'Verify ledger before drafting memo'\n"
+                "    files: [ledger.txt]\n"
+                "    require_human: true\n"
+                "  - id: draft\n"
+                "    type: single\n"
+                "    agent: analyst\n"
+                "    prompt: 'Draft final memo'\n"
+                "artifacts: [ledger.txt, memo.txt]\n",
+                encoding="utf-8",
+            )
+            wf = load_workflow(wf_path)
+
+            # Run 1: extract calls plugin tool compute_ltv + writes ledger.txt, then checkpoint PAUSES
+            mock_completion.side_effect = [
+                _sync_resp("", [_tc("p1", "compute_ltv", {"loan": 4500000, "value": 5800000})]),
+                _sync_resp("", [_tc("p2", "write_file", {"path": "ledger.txt", "content": "LTV=77.59%"})]),
+                _sync_resp("Extracted ledger."),
+            ]
+            engine_pause = WorkflowEngine(
+                wf,
+                default_model="openai/gpt-4o",
+                stream=False,
+                auto_approve=True,
+                confirm_checkpoint=lambda sid, msg, files: False,
+            )
+            res1 = engine_pause.run(task="Harborview", cwd=cwd, out_dir=cwd / "runs")
+            self.assertFalse(res1.approved)
+            self.assertTrue((res1.workspace / "ledger.txt").is_file())
+            self.assertFalse((res1.workspace / "memo.txt").exists())  # draft halted!
+
+            # Run 2: human approves checkpoint on --resume -> skips extract, runs draft!
+            mock_completion.side_effect = [
+                _sync_resp("", [_tc("p3", "write_file", {"path": "memo.txt", "content": "Approved memo"})]),
+                _sync_resp("Draft complete."),
+            ]
+            engine_go = WorkflowEngine(
+                wf,
+                default_model="openai/gpt-4o",
+                stream=False,
+                auto_approve=True,
+                confirm_checkpoint=lambda sid, msg, files: True,
+            )
+            res2 = engine_go.run(cwd=cwd, resume_dir=res1.workspace)
+            self.assertTrue(res2.approved)
+            self.assertEqual(res2.skipped_stages, ["extract"])
+            self.assertTrue((res2.workspace / "memo.txt").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

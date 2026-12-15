@@ -15,7 +15,7 @@ from loam.harness import Harness
 from loam.mcp import MCPManager
 from loam.memory import load_memory
 from loam.skills import load_skills_block
-from loam.tools import ToolRegistry, create_default_tools, create_spawn_subagent_tool
+from loam.tools import ToolRegistry, create_default_tools, create_spawn_subagent_tool, load_plugin_tools
 from loam.validators import (
     capture_git_changes,
     inject_model_json,
@@ -195,6 +195,7 @@ class WorkflowEngine:
         on_tool_call: Callable[[str, str, dict[str, Any]], None] | None = None,
         on_tool_result: Callable[[str, str, str], None] | None = None,
         confirm_tool: Callable[[str, str, dict[str, Any]], bool] | None = None,
+        confirm_checkpoint: Callable[[str, str, list[Path]], bool] | None = None,
         on_wait_start: Callable[[str], None] | None = None,
         on_wait_end: Callable[[str], None] | None = None,
     ) -> None:
@@ -211,6 +212,7 @@ class WorkflowEngine:
         self.on_tool_call = on_tool_call
         self.on_tool_result = on_tool_result
         self.confirm_tool = confirm_tool
+        self.confirm_checkpoint = confirm_checkpoint
         self.on_wait_start = on_wait_start
         self.on_wait_end = on_wait_end
         self._run_usage: dict[str, Any] = {}
@@ -304,6 +306,10 @@ class WorkflowEngine:
             for tool in mcp_manager._tools:
                 if not allowed_mcp or any(tool.name.startswith(f"mcp_{srv}_") for srv in allowed_mcp):
                     registry.register(tool)
+        plugin_tools = load_plugin_tools(base_cwd, workspace=workspace)
+        for ptool in plugin_tools:
+            if ptool.name in agent_cfg.tools:
+                registry.register(ptool)
         return Harness(
             model=model,
             system_prompt=self._compose_system_prompt(agent_cfg, memory_block, base_cwd),
@@ -629,6 +635,33 @@ class WorkflowEngine:
                         result.approved = False
                         stage_ok = False
 
+                elif stage.type == "checkpoint":
+                    message = str(
+                        stage.raw.get("message") or "Review intermediate artifacts before continuing."
+                    ).format_map(_SafeFormat(ctx))
+                    raw_files = stage.raw.get("files") or ()
+                    file_paths = [workspace / str(f) for f in raw_files]
+                    require_human = bool(stage.raw.get("require_human", False))
+                    if self.confirm_checkpoint is not None:
+                        cp_ok = bool(self.confirm_checkpoint(stage.id, message, file_paths))
+                    elif self.auto_approve and not require_human:
+                        cp_ok = True
+                    else:
+                        cp_ok = False
+                    stage_out = f"CHECKPOINT {'APPROVED' if cp_ok else 'PAUSED'}: {message}"
+                    result.stage_outputs[stage.id] = stage_out
+                    ctx[f"stage_{stage.id}"] = stage_out
+                    trace.log(
+                        "checkpoint",
+                        stage=stage.id,
+                        approved=cp_ok,
+                        message=message,
+                        files=[p.name for p in file_paths],
+                    )
+                    if not cp_ok:
+                        result.approved = False
+                        stage_ok = False
+
                 stage_ms = round((time.monotonic() - stage_t0) * 1000.0, 1)
                 trace.log(
                     "stage_end",
@@ -650,6 +683,9 @@ class WorkflowEngine:
                         persisted_state["completed_stages"].append(stage.id)
                     persisted_state["stage_outputs"][stage.id] = stage_out
                     _write_run_state(state_path, persisted_state)
+                elif stage.type == "checkpoint":
+                    # Halt downstream stages until human approves and resumes
+                    break
 
                 # Refresh dynamic workspace snapshots between stages
                 if self.workflow.workspace == "cwd":

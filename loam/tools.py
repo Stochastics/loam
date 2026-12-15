@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import difflib
 import fnmatch
+import importlib.util
 from pathlib import Path
 import re
 import subprocess
@@ -499,3 +500,56 @@ def create_spawn_subagent_tool(
         handler=spawn_subagent,
         requires_confirmation=False,
     )
+
+
+GLOBAL_TOOLS_DIR = Path.home() / ".config" / "loam" / "tools"
+PROJECT_TOOLS_REL = Path(".loam") / "tools"
+
+
+def load_plugin_tools(
+    cwd: Path | None = None,
+    *,
+    workspace: Path | None = None,
+    include_global: bool = True,
+) -> list[Tool]:
+    """Load custom Tool plugins from .loam/tools/*.py (and optionally ~/.config/loam/tools/*.py).
+
+    Each plugin module may expose either:
+      - `register_tools(root: Path) -> list[Tool]`
+      - `TOOLS: list[Tool]`
+    """
+    base = (cwd or Path.cwd()).resolve()
+    tool_root = (workspace or base).resolve()
+    search_dirs: list[Path] = []
+    if include_global and GLOBAL_TOOLS_DIR.is_dir():
+        search_dirs.append(GLOBAL_TOOLS_DIR)
+    proj_dir = base / PROJECT_TOOLS_REL
+    if proj_dir.is_dir():
+        search_dirs.append(proj_dir)
+
+    by_name: dict[str, Tool] = {}
+    for folder in search_dirs:
+        for py_file in sorted(folder.glob("*.py")):
+            if py_file.name.startswith("_"):
+                continue
+            mod_name = f"loam_plugin_{py_file.stem}_{abs(hash(str(py_file))) % 100000}"
+            spec = importlib.util.spec_from_file_location(mod_name, py_file)
+            if spec is None or spec.loader is None:
+                continue
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+
+            found: list[Any] = []
+            reg_fn = getattr(module, "register_tools", None)
+            if callable(reg_fn):
+                res = reg_fn(tool_root)
+                if isinstance(res, (list, tuple)):
+                    found.extend(res)
+            raw_tools = getattr(module, "TOOLS", None)
+            if isinstance(raw_tools, (list, tuple)):
+                found.extend(raw_tools)
+
+            for item in found:
+                if isinstance(item, Tool):
+                    by_name[item.name] = item
+    return list(by_name.values())

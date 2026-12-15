@@ -838,6 +838,21 @@ def _execute_workflow(
             return True
         return ans in {"y", "yes"}
 
+    def confirm_checkpoint(stage_id: str, message: str, files: list[Path]) -> bool:
+        print(f"\n[Checkpoint: {stage_id}] {message}", flush=True)
+        for fp in files:
+            status = "ok" if fp.is_file() else "missing"
+            print(f"  - {fp} [{status}]", flush=True)
+        if approve_all:
+            return True
+        if not sys.stdin.isatty():
+            return False
+        try:
+            ans = input(f"Approve checkpoint '{stage_id}' and continue? [y/N]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        return ans in {"y", "yes"}
+
     def on_wait_start(role: str) -> None:
         sp = ThinkingSpinner(role)
         spinner_holder["current"] = sp
@@ -862,6 +877,7 @@ def _execute_workflow(
         on_tool_call=on_tool_call,
         on_tool_result=on_tool_result,
         confirm_tool=confirm_tool,
+        confirm_checkpoint=confirm_checkpoint,
         on_wait_start=on_wait_start,
         on_wait_end=on_wait_end,
     )

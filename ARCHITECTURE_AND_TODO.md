@@ -67,7 +67,7 @@ This document is an honest engineering audit of **what Loam has today**, **where
    * *Why:* Solves selective forgetting, token explosion, and memory poisoning without a black-box vector DB—every memory change is human-auditable and `git revert`-able. **Memory Entropy `H(M)`** (`0.0–1.0` from staleness + redundancy + contradiction pressure + budget bloat) gives an objective health score that triggers compaction only when disorder crosses a threshold (e.g. `H(M) > 0.65`).
 9. [x] **Stage Replay & Multi-Model A/B Racing (`loam replay --from <stage> --models m1,m2,m3`)**
    * *Why:* Freezes Stage 1–2 and races multiple models on Stage 3 from the exact same spec/data, scoring them on deterministic gates, speed, and cost.
-10. [ ] **Human-in-the-Loop Checkpoint Stage (`type: checkpoint`) + Custom Tool Plugins (`.loam/tools/*.py`)**
+10. [x] **Human-in-the-Loop Checkpoint Stage (`type: checkpoint`) + Custom Tool Plugins (`.loam/tools/*.py`)**
     * *Why:* Lets any regulated workflow pause mid-run for human sign-off on an intermediate artifact (e.g. `fact_ledger.json`) and drop in custom tools (PDF/Excel/DOCX) without touching core Loam.
 
 ### Phase 3 — Polish & Distribution (Do Last)
