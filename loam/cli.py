@@ -21,7 +21,18 @@ from loam.config import (
 from loam.engine import RECEIPT_FILENAME, WorkflowEngine, read_run_state, verify_receipt
 from loam.evals import format_eval_report, load_eval_suite, run_eval_suite
 from loam.harness import Harness
-from loam.memory import append_memory, clear_memory, load_memory, project_memory_path
+from loam.memory import (
+    GLOBAL_MEMORY_PATH,
+    append_memory,
+    clear_memory,
+    compact_memory,
+    compute_memory_entropy,
+    format_memory_entry,
+    load_memory,
+    project_memory_path,
+    propose_lessons_from_run,
+    prune_memory,
+)
 from loam.skills import create_starter_skill, discover_skills, load_skills_block
 from loam.tools import create_default_tools, create_spawn_subagent_tool, preview_tool_diff
 from loam.ui import (
@@ -330,26 +341,154 @@ def _cmd_logs(rest: list[str]) -> int:
     return 0
 
 
-def _cmd_memory(rest: list[str]) -> int:
+def _cmd_memory(
+    rest: list[str],
+    *,
+    model: str | None = None,
+    auto_approve: bool = False,
+    ttl_days: int | None = None,
+    tags_raw: str = "",
+    global_scope: bool = False,
+) -> int:
     cwd = Path.cwd().resolve()
     action = rest[0].lower() if rest else "show"
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+
     if action == "show":
         mem = load_memory(cwd)
-        print(mem if mem else f"(no memory saved yet — add one with `loam memory add \"prefer pytest\"`)")
+        print(mem if mem else '(no memory saved yet — add one with `loam memory add "prefer pytest"`)')
         return 0
+
     if action == "add":
         note = " ".join(rest[1:]).strip()
         if not note:
-            print('Usage: loam memory add "your note here"', file=sys.stderr)
+            print('Usage: loam memory add "your note here" [--ttl DAYS] [--tags a,b] [--global]', file=sys.stderr)
             return 2
-        path = append_memory(note, cwd=cwd)
+        tags = tuple(t.strip() for t in tags_raw.split(",") if t.strip()) if tags_raw else ()
+        path = append_memory(note, cwd=cwd, global_scope=global_scope, ttl_days=ttl_days, tags=tags)
         print(f"Saved memory note to {path}")
         return 0
-    if action == "clear":
-        removed = clear_memory(cwd=cwd)
-        print("Cleared project memory." if removed else "No project memory file found.")
+
+    if action == "status":
+        if not target.is_file():
+            print(f"No memory file at {target} (H(M) = 0.000 — clean).")
+            return 0
+        raw = target.read_text(encoding="utf-8", errors="replace")
+        h = compute_memory_entropy(raw)
+        verdict = "COMPACT RECOMMENDED (H(M) > 0.65)" if h.needs_compaction else "HEALTHY"
+        print(f"Memory: {target}")
+        print(f"Status: {verdict}")
+        print(
+            f"  H(M) Entropy:  {h.entropy:.3f}  "
+            f"(staleness={h.staleness:.2f}, redundancy={h.redundancy:.2f}, "
+            f"contradiction={h.contradiction_pressure:.2f}, budget={h.budget_pressure:.2f})"
+        )
+        print(f"  Entries:       {h.total_entries} total, {h.expired_entries} expired | Size: {h.total_chars:,} chars")
+        if h.needs_compaction:
+            print("\nRun `loam memory compact` (or `loam memory prune`) to clean up.")
         return 0
-    print("Usage: loam memory [show | add <note> | clear]", file=sys.stderr)
+
+    if action == "prune":
+        removed, kept, diff = prune_memory(cwd=cwd, global_scope=global_scope)
+        if removed == 0:
+            print(f"Memory is already clean ({kept} active entries, 0 expired/duplicates).")
+            return 0
+        print(f"Pruned {removed} expired/duplicate entry(ies); {kept} kept in {target}.")
+        if diff:
+            print(colorize_diff(diff))
+        return 0
+
+    if action == "compact":
+        resolved_model = resolve_default_model(model)
+        if not resolved_model:
+            print("Error: no model specified for compaction. Pass --model or set LOAM_MODEL.", file=sys.stderr)
+            return 2
+        before, after, diff = compact_memory(
+            model=resolved_model,
+            cwd=cwd,
+            global_scope=global_scope,
+            dry_run=not auto_approve,
+        )
+        if not diff:
+            print(f"No changes suggested (H(M)={before.entropy:.3f}, {before.total_entries} entries).")
+            return 0
+        print(f"Proposed compaction: H(M) {before.entropy:.3f} -> {after.entropy:.3f} ({before.total_entries} -> {after.total_entries} entries)\n")
+        print(colorize_diff(diff))
+        if not auto_approve:
+            if not sys.stdin.isatty():
+                print("Non-interactive mode: pass -y to apply compaction.", file=sys.stderr)
+                return 1
+            try:
+                ans = input(f"Apply compaction to {target}? [y/N]: ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                return 130
+            if ans not in {"y", "yes"}:
+                print("Compaction cancelled.")
+                return 0
+            compact_memory(model=resolved_model, cwd=cwd, global_scope=global_scope, dry_run=False)
+        print(f"Compacted {target} (H(M): {before.entropy:.3f} -> {after.entropy:.3f}).")
+        return 0
+
+    if action == "reflect":
+        if len(rest) < 2:
+            print("Usage: loam memory reflect <run_dir> [--model MODEL] [-y]", file=sys.stderr)
+            return 2
+        resolved_model = resolve_default_model(model)
+        if not resolved_model:
+            print("Error: no model specified for reflection. Pass --model or set LOAM_MODEL.", file=sys.stderr)
+            return 2
+        try:
+            lessons = propose_lessons_from_run(Path(rest[1]), model=resolved_model)
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if not lessons:
+            print("No durable lessons proposed from that run.")
+            return 0
+        saved = 0
+        for lesson in lessons:
+            formatted = format_memory_entry(lesson)
+            if auto_approve:
+                append_memory(
+                    lesson.text,
+                    cwd=cwd,
+                    global_scope=global_scope,
+                    source=lesson.source,
+                    ttl_days=lesson.ttl_days,
+                    tags=lesson.tags,
+                )
+                print(f"Saved: {formatted}")
+                saved += 1
+            else:
+                print(f"\nProposed lesson:\n  {formatted}")
+                if not sys.stdin.isatty():
+                    continue
+                try:
+                    ans = input("Save to memory? [y/N]: ").strip().lower()
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if ans in {"y", "yes"}:
+                    append_memory(
+                        lesson.text,
+                        cwd=cwd,
+                        global_scope=global_scope,
+                        source=lesson.source,
+                        ttl_days=lesson.ttl_days,
+                        tags=lesson.tags,
+                    )
+                    saved += 1
+        print(f"\nSaved {saved}/{len(lessons)} proposed lesson(s) to {target}.")
+        return 0
+
+    if action == "clear":
+        removed = clear_memory(cwd=cwd, global_scope=global_scope)
+        print("Cleared memory." if removed else "No memory file found.")
+        return 0
+
+    print(
+        "Usage: loam memory [show | status | add <note> | prune | compact | reflect <run_dir> | clear]",
+        file=sys.stderr,
+    )
     return 2
 
 
@@ -756,6 +895,9 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     p.add_argument("--test-cmd", default="", help="Shell command for deterministic test gates (e.g. 'pytest').")
     p.add_argument("--out-dir", type=Path, default=Path("runs"), help="Output folder for run_dir workflows.")
     p.add_argument("--out", type=Path, default=None, help="Output JSON path for `loam eval` report.")
+    p.add_argument("--ttl", type=int, default=None, help="TTL in days for `loam memory add`.")
+    p.add_argument("--tags", default="", help="Comma-separated tags for `loam memory add`.")
+    p.add_argument("--global", dest="global_scope", action="store_true", help="Operate on global memory (~/.config/loam/memory.md).")
     p.add_argument(
         "--resume",
         type=Path,
@@ -817,7 +959,14 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.target == "memory":
-        return _cmd_memory(args.rest)
+        return _cmd_memory(
+            args.rest,
+            model=args.model,
+            auto_approve=args.yes,
+            ttl_days=args.ttl,
+            tags_raw=args.tags,
+            global_scope=args.global_scope,
+        )
 
     if args.target == "skills":
         return _cmd_skills(args.rest)

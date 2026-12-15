@@ -186,6 +186,105 @@ class TestExtensions(unittest.TestCase):
             finally:
                 hang_mgr.close_all()
 
+    def test_smart_memory_metadata_ttl_prune_entropy_and_topk(self) -> None:
+        from datetime import date
+        from loam.memory import (
+            compute_memory_entropy,
+            parse_memory_entries,
+            project_memory_path,
+            prune_memory,
+        )
+
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            mem_file = project_memory_path(cwd)
+            mem_file.parent.mkdir(parents=True, exist_ok=True)
+            mem_file.write_text(
+                "# Loam Memory\n\n"
+                "- [2025-01-01] [ttl:30d] [tags:temp] Temporary sprint workaround.\n"
+                "- [2026-06-01] [tags:warehouse] Primary analytics warehouse is Snowflake.\n"
+                "- [2026-11-15] [tags:warehouse] Primary analytics warehouse is Snowflake.\n"
+                "- [2026-12-01] [src:inferred] [ttl:90d] [tags:warehouse,duckdb] We migrated off Snowflake; use DuckDB on S3 Parquet instead.\n"
+                "- [2026-12-10] [tags:frontend] Use dark charcoal palette for charts.\n"
+                "- [2026-12-11] [tags:ci] Run ruff before pytest in GitHub Actions.\n"
+                "- [2026-12-12] [tags:auth] Always rotate OAuth refresh tokens.\n",
+                encoding="utf-8",
+            )
+            today = date(2026, 12, 15)
+            raw = mem_file.read_text(encoding="utf-8")
+            entries = parse_memory_entries(raw)
+            self.assertEqual(len(entries), 7)
+            self.assertEqual(entries[3].source, "inferred")
+            self.assertEqual(entries[3].ttl_days, 90)
+            self.assertEqual(entries[3].tags, ("warehouse", "duckdb"))
+
+            # Entropy detects staleness (expired), redundancy (dup), and contradiction (override)
+            health = compute_memory_entropy(raw, today=today)
+            self.assertEqual(health.expired_entries, 1)
+            self.assertGreater(health.staleness, 0.0)
+            self.assertGreater(health.redundancy, 0.0)
+            self.assertGreater(health.contradiction_pressure, 0.0)
+            self.assertGreater(health.entropy, 0.25)
+
+            # load_memory excludes expired TTL entry and Top-K pulls relevant DuckDB/warehouse entries
+            loaded = load_memory(cwd, include_global=False, query="DuckDB warehouse analytics", top_k=2, today=today)
+            self.assertNotIn("Temporary sprint workaround", loaded)
+            self.assertIn("DuckDB", loaded)
+            self.assertNotIn("dark charcoal palette", loaded)
+
+            # prune_memory removes 1 expired + 1 exact duplicate
+            removed, kept, diff = prune_memory(cwd=cwd, today=today)
+            self.assertEqual(removed, 2)
+            self.assertEqual(kept, 5)
+            self.assertIn("- [2025-01-01]", diff)
+
+    @patch("loam.harness.litellm.completion")
+    def test_smart_memory_compact_and_reflect(self, mock_completion) -> None:
+        from datetime import date
+        from loam.memory import compact_memory, project_memory_path, propose_lessons_from_run
+
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            mem_file = project_memory_path(cwd)
+            mem_file.parent.mkdir(parents=True, exist_ok=True)
+            mem_file.write_text(
+                "# Loam Memory\n\n"
+                "- [2026-01-01] Primary analytics warehouse is Snowflake.\n"
+                "- [2026-02-01] Primary analytics warehouse is Snowflake.\n"
+                "- [2026-12-01] We migrated off Snowflake; use DuckDB instead.\n",
+                encoding="utf-8",
+            )
+            mock_completion.side_effect = [
+                _sync_resp("- [2026-12-01] [tags:warehouse] Primary analytics engine is DuckDB (migrated from Snowflake)."),
+                _sync_resp(
+                    json.dumps([{"text": "Always run node --check on generated HTML.", "tags": ["qa", "js"], "ttl_days": 90}])
+                ),
+            ]
+            before, after, diff = compact_memory(
+                model="openai/gpt-4o",
+                cwd=cwd,
+                today=date(2026, 12, 15),
+                dry_run=False,
+            )
+            self.assertLess(after.entropy, before.entropy)
+            self.assertEqual(after.total_entries, 1)
+            self.assertIn("DuckDB", diff)
+
+            # Reflect proposes lessons from trace.jsonl without auto-writing
+            run_dir = Path(tmp, "run1")
+            run_dir.mkdir()
+            (run_dir / "trace.jsonl").write_text(
+                json.dumps({"ts": "2026-12-15T00:00:00Z", "event": "gate", "stage": "qa", "passed": False, "report": "node --check failed"}) + "\n",
+                encoding="utf-8",
+            )
+            lessons = propose_lessons_from_run(run_dir, model="openai/gpt-4o")
+            self.assertEqual(len(lessons), 1)
+            self.assertEqual(lessons[0].source, "inferred")
+            self.assertEqual(lessons[0].ttl_days, 90)
+            self.assertIn("node --check", lessons[0].text)
+            # Confirm reflect did NOT auto-write to memory.md
+            self.assertNotIn("node --check", mem_file.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
