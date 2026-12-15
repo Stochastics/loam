@@ -36,7 +36,6 @@ Keep the core harness lean, transparent, and hackable — pushing extensibility 
 - [x] **Complete Auditability (`loam/audit.py` + `receipt.json` + `loam verify`)** — tamper-evident SHA-256 hashes of inputs, outputs, and full `trace.jsonl`
 - [x] **Declarative Eval Runner (`loam eval` + `evals/`)** — starter adversarial security & memory recall benchmarks
 - [x] **Human-in-the-Loop Checkpoints (`type: checkpoint`) & Custom Tool Plugins (`.loam/tools/*.py`)**
-- [x] **Architecture Overview PDF** (`docs/loam_deep_dive.pdf`)
 
 ### Remaining — Launch Prep (Phase 3)
 - [ ] **Live Smoke Test & Real Benchmark Run** — run `loam eval evals/adversarial_security.yaml` live (single-vendor vs. two-vendor) and publish real numbers in `README.md`
