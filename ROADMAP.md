@@ -1,25 +1,20 @@
-# Loam Roadmap & Architecture Notes
+# Loam Roadmap
 
 ## Core Philosophy: Infinitely Flexible, Zero Bloat
-Keep the core harness tiny (~600–1,000 LOC) and push extensibility to **clean, declarative YAML interfaces** so anyone can wire Loam to databases, APIs, and domain playbooks without forking the engine.
+Keep the core harness lean, transparent, and hackable — pushing extensibility to **plain YAML workflows, `.loam/tools/*.py` plugins, `.loam/skills/*.md`, and stdio MCP servers** instead of heavy framework abstractions.
 
-## Next Up (Core Harness)
-- [x] **Logs (`loam logs`)** — clean CLI viewer summarizing `trace.jsonl` (stages, tool calls, gate pass/fail, run timeline).
-- [x] **Memory (`memory:` in YAML + `loam memory`)** — persistent cross-session `.loam/memory.md` injected automatically into agents.
-- [x] **Pluggable Skills (`skills:` + `loam skills` + `loam setup`)** — drop-in markdown skill files (`.loam/skills/*.md`) configurable via interactive `loam setup`.
-- [x] **Complete Auditability (`trace.jsonl` + `receipt.json`)** — full tamper-evident record of every run: exact prompts/responses, tool inputs/outputs, model versions, tokens, latency, USD cost, gate verdicts, and SHA-256 hashes of every input & output artifact (`loam verify` + upgraded `loam logs`).
-- [x] **Built-in Evals (`loam eval` + `evals/`)** — declarative YAML eval suites with deterministic & rubric graders measuring accuracy, seeded-bug catch rate (single-model vs. cross-model), latency, and cost per run.
-- [x] **Stage Resuming (`--resume`)** — resume interrupted `run_dir` workflows (`aster`, `foxglove`, `sage`, `reed`) from any completed stage (plus `--from <stage>` to re-run from a specific stage).
-- [x] **Nitty-Gritty Architecture & Code Study PDF** — deep-dive printable engineering guide (`docs/loam_deep_dive.pdf` + `scripts/generate_study_pdf.py`) walking through every module, control loop, data flow, and verification gate.
+## Core Harness & Innovations
+- [x] **Logs (`loam logs`)** — CLI audit timeline with tokens, latency, USD cost, and receipt status.
+- [x] **Smart Git-Native Memory (`loam memory status/add/prune/compact/reflect`)** — `.loam/memory.md` with TTL, provenance tags, **Memory Entropy `H(M)`**, BM25 Top-K retrieval, and human-gated post-run lessons.
+- [x] **Pluggable Skills (`skills:` + `loam skills` + `loam setup`)** — drop-in markdown playbooks.
+- [x] **Complete Auditability (`loam/audit.py` + `receipt.json` + `loam verify`)** — tamper-evident SHA-256 hashes of inputs, outputs, and full `trace.jsonl`.
+- [x] **Declarative Evals (`loam eval` + `evals/`)** — YAML eval suites with 8 deterministic/rubric graders for single- vs. cross-model benchmarking.
+- [x] **Stage Resuming (`--resume`, `--from`) & Multi-Model Racing (`loam replay`)** — checkpointed recovery and isolated A/B model races from any stage.
+- [x] **Human Checkpoints (`type: checkpoint`) & Custom Tool Plugins (`.loam/tools/*.py`)** — pause mid-run for sign-off and plug in PDF/Excel/DOCX tools without forking Loam.
+- [x] **Zero-Dependency Stdio MCP Client (`loam/mcp.py`)** — JSON-RPC 2.0 over stdio with configurable per-request timeouts.
 
-## Infinite Extensibility (SQL, APIs & Custom Tools)
-- [x] **MCP Server Support (`mcp_servers:` in YAML)** — zero-dependency stdio JSON-RPC 2.0 MCP client in `loam/mcp.py`; plug in Postgres, SQLite, Snowflake, Slack, GitHub, etc. with 3 lines of YAML.
-- [ ] **Read-Only SQL Connector (`connectors:` / `query_sql` tool)** — first-class read-only SQLite / Postgres / DuckDB / Snowflake connection string support with automatic schema preview (just like `data_preview.md` for CSVs) and `SELECT`-only safety rails.
-- [x] **Custom Tool Plugins (`.loam/tools/*.py`) & Checkpoint Stages (`type: checkpoint`)** — drop custom `Tool` plugins (PDF/Excel/DOCX) into `.loam/tools/*.py` and pause workflows mid-run for human sign-off.
-
-## Site & Release Polish (`docs/index.html` — WeatherStar 4000 / Weatherwave)
-- [ ] Add one curated 1995 retro visual/photo touch to the Weatherwave page.
-- [ ] Add `LICENSE` (MIT) and a short terminal GIF in `README.md`.
-
-## Companion Repo (`loam-cookbook`)
-- [ ] Launch a dedicated **`loam-cookbook`** repo with deep, real-world production playbooks (SQL Server/Postgres/Snowflake MCP analytics, diligence, compliance/document audit, SRE forensics) while keeping the core `loam` repo tiny.
+## Up Next (Launch Prep)
+- [ ] **Live Benchmark Run** — run `loam eval evals/adversarial_security.yaml` live (single-vendor vs. two-vendor) and publish real numbers in `README.md`.
+- [ ] **Read-Only SQL MCP Starter Guide** — copy-paste `SELECT`-only safety rails for SQLite / Postgres / DuckDB.
+- [ ] **Release Polish** — MIT `LICENSE`, 15-second terminal GIF, PyPI publish, and Giant Annotated Code & Theory Walkthrough Book.
+- [ ] **Companion Repo (`loam-cookbook`)** — dedicated repo of complex real-world playbooks while keeping core `loam` tiny.
