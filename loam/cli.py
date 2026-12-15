@@ -20,6 +20,7 @@ from loam.config import (
 )
 from loam.engine import RECEIPT_FILENAME, WorkflowEngine, read_run_state, verify_receipt
 from loam.evals import format_eval_report, load_eval_suite, run_eval_suite
+from loam.replay import format_replay_report, run_stage_replay
 from loam.harness import Harness
 from loam.memory import (
     GLOBAL_MEMORY_PATH,
@@ -211,6 +212,48 @@ def _cmd_verify(rest: list[str]) -> int:
     for err in errors:
         print(f"  - {err}", file=sys.stderr)
     return 1
+
+
+def _cmd_replay(
+    rest: list[str],
+    *,
+    from_stage: str | None,
+    models_raw: str,
+    target_agent: str | None,
+    agent_models: list[str],
+    extra_skills: tuple[str, ...],
+    out_json: Path | None,
+) -> int:
+    if not rest or not from_stage or not models_raw.strip():
+        print(
+            "Usage: loam replay <run_dir> --from <stage> --models m1,m2,m3 [--agent ID] [--out FILE]",
+            file=sys.stderr,
+        )
+        return 2
+    run_dir = Path(rest[0]).expanduser().resolve()
+    workflow_ref = rest[1] if len(rest) > 1 else None
+    models = [m.strip() for m in models_raw.split(",") if m.strip()]
+    try:
+        base_overrides = _parse_agent_models(agent_models)
+        report = run_stage_replay(
+            run_dir,
+            from_stage=from_stage,
+            models=models,
+            workflow_ref=workflow_ref,
+            target_agent=target_agent,
+            base_overrides=base_overrides,
+            extra_skills=extra_skills,
+            out_json=out_json,
+            on_model_start=lambda m, i, n: print(f"  [{i}/{n}] Racing {m} from '{from_stage}'...", flush=True),
+        )
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+
+    print("\n" + format_replay_report(report))
+    if out_json is not None:
+        print(f"\nSaved replay report to {out_json}")
+    return 0 if any(c.approved for c in report.contestants) else 1
 
 
 def _cmd_eval(
@@ -875,7 +918,7 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     p.add_argument(
         "target",
         nargs="?",
-        help="Preset name, YAML path, or command (list | init | setup | logs | verify | eval | memory | skills | run).",
+        help="Preset name, YAML path, or command (list | init | setup | logs | verify | eval | replay | memory | skills | run).",
     )
     p.add_argument("rest", nargs="*", help="Task prompt, input file path, or subcommand args.")
     p.add_argument("-i", "--input", type=Path, help="Input file (e.g. CSV for aster/foxglove, doc for sage/reed).")
@@ -908,7 +951,18 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
         "--from",
         dest="from_stage",
         default=None,
-        help="With --resume, re-run starting at this specific stage id (invalidates it and later stages).",
+        help="With --resume or replay, start from this specific stage id.",
+    )
+    p.add_argument(
+        "--models",
+        default="",
+        help="Comma-separated models to race in `loam replay` (e.g. m1,m2,m3).",
+    )
+    p.add_argument(
+        "--agent",
+        dest="target_agent",
+        default=None,
+        help="Optional single agent id to vary during `loam replay`.",
     )
     p.add_argument("--no-stream", action="store_true", help="Disable token streaming.")
     p.add_argument("-y", "--yes", action="store_true", help="Auto-approve write/edit/command tool calls.")
@@ -956,6 +1010,17 @@ def main(argv: list[str] | None = None) -> int:
             agent_models=args.agent_model,
             extra_skills=tuple(args.skill or ()),
             out_path=args.out,
+        )
+
+    if args.target == "replay":
+        return _cmd_replay(
+            args.rest,
+            from_stage=args.from_stage,
+            models_raw=args.models,
+            target_agent=args.target_agent,
+            agent_models=args.agent_model,
+            extra_skills=tuple(args.skill or ()),
+            out_json=args.out,
         )
 
     if args.target == "memory":
