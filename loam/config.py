@@ -49,6 +49,7 @@ class WorkflowConfig:
     artifacts: tuple[str, ...] = ()
     memory_enabled: bool = True
     memory_files: tuple[str, ...] = ()
+    memory_namespace: str | None = None
     skills: tuple[str, ...] = ()
     mcp_servers: tuple[MCPServerConfig, ...] = ()
     source_path: Path | None = None
@@ -213,9 +214,12 @@ def load_workflow(path: Path) -> WorkflowConfig:
     if isinstance(raw_mem, dict):
         memory_enabled = bool(raw_mem.get("enabled", True))
         memory_files = tuple(str(f) for f in (raw_mem.get("files") or ()))
+        raw_ns = raw_mem.get("namespace")
+        memory_namespace = str(raw_ns).strip() if raw_ns else None
     else:
         memory_enabled = bool(raw_mem)
         memory_files = ()
+        memory_namespace = None
 
     skills = tuple(str(s) for s in (data.get("skills") or ()))
     mcp_servers = _parse_mcp_servers(data.get("mcp_servers"))
@@ -234,6 +238,7 @@ def load_workflow(path: Path) -> WorkflowConfig:
         artifacts=artifacts,
         memory_enabled=memory_enabled,
         memory_files=memory_files,
+        memory_namespace=memory_namespace,
         skills=skills,
         mcp_servers=mcp_servers,
         source_path=path.resolve(),

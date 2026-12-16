@@ -60,8 +60,13 @@ class MemoryHealth:
     needs_compaction: bool
 
 
-def project_memory_path(cwd: Path | None = None) -> Path:
-    return (cwd or Path.cwd()).resolve() / PROJECT_MEMORY_REL
+def project_memory_path(cwd: Path | None = None, namespace: str | None = None) -> Path:
+    base = (cwd or Path.cwd()).resolve()
+    if namespace and namespace.strip():
+        safe = "".join(ch if ch.isalnum() or ch in {"-", "_"} else "_" for ch in namespace.strip()).strip("_")
+        if safe:
+            return base / ".loam" / "memory" / f"{safe}.md"
+    return base / PROJECT_MEMORY_REL
 
 
 def _parse_date(date_str: str) -> date | None:
@@ -308,11 +313,12 @@ def load_memory(
     *,
     extra_files: tuple[str, ...] = (),
     include_global: bool = True,
+    namespace: str | None = None,
     query: str = "",
     top_k: int | None = None,
     today: date | None = None,
 ) -> str:
-    """Load project memory (.loam/memory.md), optional global memory, and extra YAML memory files.
+    """Load project memory (.loam/memory.md or .loam/memory/<ns>.md), global memory, and extra YAML files.
 
     Expired TTL entries are automatically excluded. When `query` is provided and entries exceed
     `top_k` (default 12 when `query` is non-empty), only the most relevant entries are injected.
@@ -327,12 +333,13 @@ def load_memory(
         if text:
             sections.append(f"### Global Memory\n{text}")
 
-    proj = project_memory_path(base)
+    proj = project_memory_path(base, namespace=namespace)
     if proj.is_file():
         raw = proj.read_text(encoding="utf-8", errors="replace").strip()
         text = _filter_markdown_section(raw, query=query, top_k=effective_k, today=today)
         if text:
-            sections.append(f"### Project Memory ({PROJECT_MEMORY_REL.as_posix()})\n{text}")
+            rel_label = proj.relative_to(base).as_posix() if proj.is_relative_to(base) else proj.name
+            sections.append(f"### Project Memory ({rel_label})\n{text}")
 
     for rel in extra_files:
         p = Path(rel).expanduser()
@@ -365,12 +372,13 @@ def append_memory(
     *,
     cwd: Path | None = None,
     global_scope: bool = False,
+    namespace: str | None = None,
     source: str = "human",
     ttl_days: int | None = None,
     tags: tuple[str, ...] | list[str] = (),
 ) -> Path:
-    """Append a timestamped, git-diffable bullet entry to project or global memory.md."""
-    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+    """Append a timestamped, git-diffable bullet entry to project, namespaced, or global memory.md."""
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd, namespace=namespace)
     target.parent.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     entry = MemoryEntry(
@@ -390,8 +398,13 @@ def append_memory(
     return target
 
 
-def clear_memory(*, cwd: Path | None = None, global_scope: bool = False) -> bool:
-    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+def clear_memory(
+    *,
+    cwd: Path | None = None,
+    global_scope: bool = False,
+    namespace: str | None = None,
+) -> bool:
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd, namespace=namespace)
     if target.exists():
         target.unlink()
         return True
@@ -407,11 +420,12 @@ def prune_memory(
     *,
     cwd: Path | None = None,
     global_scope: bool = False,
+    namespace: str | None = None,
     today: date | None = None,
     dry_run: bool = False,
 ) -> tuple[int, int, str]:
     """Deterministically drop expired TTL entries and exact-text duplicates (keeping newest)."""
-    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd, namespace=namespace)
     if not target.is_file():
         return 0, 0, ""
 
@@ -450,13 +464,14 @@ def compact_memory(
     model: str,
     cwd: Path | None = None,
     global_scope: bool = False,
+    namespace: str | None = None,
     today: date | None = None,
     dry_run: bool = False,
 ) -> tuple[MemoryHealth, MemoryHealth, str]:
     """Run an LLM consolidation pass to merge duplicates, resolve contradictions, and drop expired notes."""
     from loam.harness import Harness
 
-    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd, namespace=namespace)
     if not target.is_file():
         empty = compute_memory_entropy("", today=today)
         return empty, empty, ""

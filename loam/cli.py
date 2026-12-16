@@ -392,23 +392,31 @@ def _cmd_memory(
     ttl_days: int | None = None,
     tags_raw: str = "",
     global_scope: bool = False,
+    namespace: str | None = None,
 ) -> int:
     cwd = Path.cwd().resolve()
     action = rest[0].lower() if rest else "show"
-    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd)
+    target = GLOBAL_MEMORY_PATH if global_scope else project_memory_path(cwd, namespace=namespace)
 
     if action == "show":
-        mem = load_memory(cwd)
+        mem = load_memory(cwd, namespace=namespace)
         print(mem if mem else '(no memory saved yet — add one with `loam memory add "prefer pytest"`)')
         return 0
 
     if action == "add":
         note = " ".join(rest[1:]).strip()
         if not note:
-            print('Usage: loam memory add "your note here" [--ttl DAYS] [--tags a,b] [--global]', file=sys.stderr)
+            print('Usage: loam memory add "your note here" [--ttl DAYS] [--tags a,b] [--namespace NS] [--global]', file=sys.stderr)
             return 2
         tags = tuple(t.strip() for t in tags_raw.split(",") if t.strip()) if tags_raw else ()
-        path = append_memory(note, cwd=cwd, global_scope=global_scope, ttl_days=ttl_days, tags=tags)
+        path = append_memory(
+            note,
+            cwd=cwd,
+            global_scope=global_scope,
+            namespace=namespace,
+            ttl_days=ttl_days,
+            tags=tags,
+        )
         print(f"Saved memory note to {path}")
         return 0
 
@@ -432,7 +440,7 @@ def _cmd_memory(
         return 0
 
     if action == "prune":
-        removed, kept, diff = prune_memory(cwd=cwd, global_scope=global_scope)
+        removed, kept, diff = prune_memory(cwd=cwd, global_scope=global_scope, namespace=namespace)
         if removed == 0:
             print(f"Memory is already clean ({kept} active entries, 0 expired/duplicates).")
             return 0
@@ -450,6 +458,7 @@ def _cmd_memory(
             model=resolved_model,
             cwd=cwd,
             global_scope=global_scope,
+            namespace=namespace,
             dry_run=not auto_approve,
         )
         if not diff:
@@ -468,7 +477,13 @@ def _cmd_memory(
             if ans not in {"y", "yes"}:
                 print("Compaction cancelled.")
                 return 0
-            compact_memory(model=resolved_model, cwd=cwd, global_scope=global_scope, dry_run=False)
+            compact_memory(
+                model=resolved_model,
+                cwd=cwd,
+                global_scope=global_scope,
+                namespace=namespace,
+                dry_run=False,
+            )
         print(f"Compacted {target} (H(M): {before.entropy:.3f} -> {after.entropy:.3f}).")
         return 0
 
@@ -496,6 +511,7 @@ def _cmd_memory(
                     lesson.text,
                     cwd=cwd,
                     global_scope=global_scope,
+                    namespace=namespace,
                     source=lesson.source,
                     ttl_days=lesson.ttl_days,
                     tags=lesson.tags,
@@ -515,6 +531,7 @@ def _cmd_memory(
                         lesson.text,
                         cwd=cwd,
                         global_scope=global_scope,
+                        namespace=namespace,
                         source=lesson.source,
                         ttl_days=lesson.ttl_days,
                         tags=lesson.tags,
@@ -524,7 +541,7 @@ def _cmd_memory(
         return 0
 
     if action == "clear":
-        removed = clear_memory(cwd=cwd, global_scope=global_scope)
+        removed = clear_memory(cwd=cwd, global_scope=global_scope, namespace=namespace)
         print("Cleared memory." if removed else "No memory file found.")
         return 0
 
@@ -956,6 +973,7 @@ def _build_run_parser(prog: str = "loam") -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, default=None, help="Output JSON path for `loam eval` report.")
     p.add_argument("--ttl", type=int, default=None, help="TTL in days for `loam memory add`.")
     p.add_argument("--tags", default="", help="Comma-separated tags for `loam memory add`.")
+    p.add_argument("--namespace", default=None, help="Memory namespace (.loam/memory/<ns>.md) for `loam memory`.")
     p.add_argument("--global", dest="global_scope", action="store_true", help="Operate on global memory (~/.config/loam/memory.md).")
     p.add_argument(
         "--resume",
@@ -1047,6 +1065,7 @@ def main(argv: list[str] | None = None) -> int:
             ttl_days=args.ttl,
             tags_raw=args.tags,
             global_scope=args.global_scope,
+            namespace=args.namespace,
         )
 
     if args.target == "skills":

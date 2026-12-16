@@ -369,6 +369,49 @@ class TestExtensions(unittest.TestCase):
             self.assertEqual(res2.skipped_stages, ["extract"])
             self.assertTrue((res2.workspace / "memo.txt").is_file())
 
+    @patch("loam.harness.litellm.completion")
+    def test_memory_namespace_isolates_workflows_in_same_directory(self, mock_completion) -> None:
+        with TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            p_a = append_memory("Client Alpha uses Postgres 16.", cwd=cwd, namespace="alpha")
+            p_b = append_memory("Client Beta uses DuckDB.", cwd=cwd, namespace="beta")
+            self.assertEqual(p_a.name, "alpha.md")
+            self.assertEqual(p_b.name, "beta.md")
+
+            wf_a_path = cwd / "alpha.yaml"
+            wf_a_path.write_text(
+                "name: alpha_wf\nworkspace: cwd\nmemory:\n  namespace: alpha\n"
+                "agents:\n  a:\n    tools: []\n    prompt: Answer.\n"
+                "stages:\n  - id: s1\n    type: single\n    agent: a\n    prompt: '{task}'\n",
+                encoding="utf-8",
+            )
+            wf_b_path = cwd / "beta.yaml"
+            wf_b_path.write_text(
+                "name: beta_wf\nworkspace: cwd\nmemory:\n  namespace: beta\n"
+                "agents:\n  a:\n    tools: []\n    prompt: Answer.\n"
+                "stages:\n  - id: s1\n    type: single\n    agent: a\n    prompt: '{task}'\n",
+                encoding="utf-8",
+            )
+
+            seen_prompts: list[str] = []
+
+            def capture(**kwargs):
+                seen_prompts.append(kwargs["messages"][0]["content"])
+                return _sync_resp("ok")
+
+            mock_completion.side_effect = capture
+            WorkflowEngine(load_workflow(wf_a_path), default_model="openai/gpt-4o", stream=False, auto_approve=True).run(
+                task="db?", cwd=cwd
+            )
+            WorkflowEngine(load_workflow(wf_b_path), default_model="openai/gpt-4o", stream=False, auto_approve=True).run(
+                task="db?", cwd=cwd
+            )
+
+            self.assertIn("Client Alpha uses Postgres 16.", seen_prompts[0])
+            self.assertNotIn("Client Beta uses DuckDB.", seen_prompts[0])
+            self.assertIn("Client Beta uses DuckDB.", seen_prompts[1])
+            self.assertNotIn("Client Alpha uses Postgres 16.", seen_prompts[1])
+
 
 if __name__ == "__main__":
     unittest.main()

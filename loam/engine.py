@@ -476,7 +476,12 @@ class WorkflowEngine:
         _write_run_state(state_path, persisted_state)
 
         memory_block = (
-            load_memory(base_cwd, extra_files=self.workflow.memory_files, query=task)
+            load_memory(
+                base_cwd,
+                extra_files=self.workflow.memory_files,
+                namespace=self.workflow.memory_namespace,
+                query=task,
+            )
             if self.workflow.memory_enabled
             else ""
         )
