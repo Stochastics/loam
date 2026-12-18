@@ -21,6 +21,7 @@ class AgentConfig:
     role: str
     prompt: str
     model: str | None = None
+    api_base: str | None = None
     tools: tuple[str, ...] = ("list_files", "glob_files", "grep_files", "read_file")
     max_steps: int = 12
     skills: tuple[str, ...] = ()
@@ -185,6 +186,7 @@ def load_workflow(path: Path) -> WorkflowConfig:
             role=str(cfg.get("role") or agent_id.replace("_", " ").title()),
             prompt=_load_prompt_text(cfg.get("prompt", ""), path.parent),
             model=cfg.get("model"),
+            api_base=str(cfg["api_base"]).strip() if cfg.get("api_base") else None,
             tools=tools_list,
             max_steps=int(cfg.get("max_steps", 12)),
             skills=tuple(str(s) for s in (cfg.get("skills") or ())),

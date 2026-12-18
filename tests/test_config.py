@@ -40,6 +40,37 @@ class TestConfig(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_workflow(bad)
 
+    def test_agent_api_base_parsed_and_forwarded_to_litellm(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from loam.engine import WorkflowEngine
+
+        with TemporaryDirectory() as tmp:
+            wf_path = Path(tmp, "local_qwen.yaml")
+            wf_path.write_text(
+                "name: local_qwen\nworkspace: cwd\n"
+                "agents:\n  coder:\n    model: openai/qwen3-coder-32b\n    api_base: http://localhost:8080/v1\n    tools: []\n    prompt: hi\n"
+                "stages:\n  - id: s1\n    type: single\n    agent: coder\n    prompt: '{task}'\n",
+                encoding="utf-8",
+            )
+            wf = load_workflow(wf_path)
+            self.assertEqual(wf.agents["coder"].api_base, "http://localhost:8080/v1")
+
+            captured_kwargs: list[dict] = []
+
+            def fake_completion(**kwargs):
+                captured_kwargs.append(kwargs)
+                return SimpleNamespace(
+                    choices=[SimpleNamespace(message=SimpleNamespace(content="ok", tool_calls=[]))]
+                )
+
+            with patch("loam.harness.litellm.completion", side_effect=fake_completion):
+                WorkflowEngine(wf, default_model="openai/qwen3-coder-32b", stream=False, auto_approve=True).run(
+                    task="hello", cwd=Path(tmp)
+                )
+
+            self.assertEqual(captured_kwargs[0].get("api_base"), "http://localhost:8080/v1")
+
 
 if __name__ == "__main__":
     unittest.main()

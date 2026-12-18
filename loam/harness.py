@@ -114,6 +114,7 @@ class Harness:
         max_tokens: int | None = None,
         timeout: float = 180.0,
         max_retries: int = 4,
+        api_base: str | None = None,
     ) -> None:
         self.model = model
         self.system_prompt = system_prompt
@@ -122,6 +123,7 @@ class Harness:
         self.max_tokens = max_tokens
         self.timeout = timeout
         self.max_retries = max_retries
+        self.api_base = api_base or os.environ.get("LOAM_API_BASE") or None
         self.messages: list[dict[str, Any]] = []
         self.last_usage: dict[str, Any] = {}
         self.total_usage: dict[str, Any] = {
@@ -280,6 +282,8 @@ class Harness:
         }
         if self.max_tokens is not None:
             kwargs["max_tokens"] = self.max_tokens
+        if self.api_base:
+            kwargs["api_base"] = self.api_base
         if self.tools is not None:
             schemas = self.tools.schemas()
             if schemas:

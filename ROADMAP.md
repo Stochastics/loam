@@ -38,9 +38,11 @@ Keep the core harness lean, transparent, and hackable — pushing extensibility 
 - [x] **Human-in-the-Loop Checkpoints (`type: checkpoint`) & Custom Tool Plugins (`.loam/tools/*.py`)**
 
 ### Remaining — Launch Prep (Phase 3)
-- [ ] **Live Smoke Test & Real Benchmark Run** — run `loam eval evals/adversarial_security.yaml` live (single-vendor vs. two-vendor) and publish real numbers in `README.md`
-- [ ] **Read-Only SQL MCP Starter Guide** — copy-paste `SELECT`-only safety rails for SQLite / Postgres / DuckDB
-- [ ] **Release Polish** — MIT `LICENSE`, 15-second terminal GIF in `README.md`, PyPI publish, and optional 1995 retro touch on `docs/index.html`
+- [ ] **Live Benchmark Run** — run `loam eval evals/adversarial_security.yaml` live (single-vendor vs. two-vendor) and publish real numbers in `README.md`
+- [x] **Read-Only SQL MCP Starter Guide** — copy-paste `SELECT`-only safety rails for SQLite / Postgres / DuckDB (`docs/sql_mcp_guide.md`)
+- [x] **Per-Agent `api_base:` Support** — mix local Mac Studio MLX/vLLM/Ollama servers with direct cloud APIs in the same YAML
+- [x] **MIT `LICENSE`** (`LICENSE`)
+- [ ] **Release Polish** — 15-second terminal GIF in `README.md`, PyPI publish, and optional 1995 retro touch on `docs/index.html`
 - [ ] **Giant Annotated Code & Theory Walkthrough Book** (`docs/loam_engineering_book.md` + `.pdf`) — full line-by-line code + systems theory
 
 ### Companion Repo (Phase 4)

@@ -242,6 +242,7 @@ class WorkflowEngine:
             system_prompt=self._compose_system_prompt(agent_cfg, memory_block, base_cwd),
             tools=registry,
             max_steps=agent_cfg.max_steps,
+            api_base=agent_cfg.api_base,
         )
 
     def _send(self, agent_cfg: AgentConfig, harness: Harness, prompt: str, trace: TraceLogger) -> str:

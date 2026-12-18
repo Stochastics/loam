@@ -51,11 +51,30 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-Set a provider key in `.env` (OpenRouter, OpenAI, Anthropic, Gemini, Ollama, etc.) and your default model:
+Set **any** provider key in `.env` — **no OpenRouter required** (works with direct OpenAI, Anthropic, Gemini, Bedrock, Groq, or 100% offline local models on a Mac Studio):
 
 ```env
-OPENROUTER_API_KEY=sk-or-...
+# Direct APIs (pick any):
+OPENAI_API_KEY=sk-...             # --model openai/gpt-5-mini
+ANTHROPIC_API_KEY=sk-ant-...      # --model anthropic/claude-sonnet-4-5
+GEMINI_API_KEY=...                # --model gemini/gemini-2.5-flash
+OPENROUTER_API_KEY=sk-or-...      # --model openrouter/openai/gpt-5-mini
+
+# Or 100% local on Mac Studio (zero API keys, $0 cost):
+# Ollama:   loam moss --model ollama_chat/qwen2.5-coder:32b
+# MLX/vLLM: set per-agent `api_base: http://localhost:8080/v1` in YAML (or LOAM_API_BASE)
 LOAM_MODEL=openrouter/openai/gpt-5-mini
+```
+
+You can even mix a **local Mac Studio Qwen coder** with a **cloud Claude/Gemini security auditor** in the same YAML using per-agent `model:` + `api_base:`:
+
+```yaml
+agents:
+  coder:
+    model: openai/qwen3-coder-32b
+    api_base: http://localhost:8080/v1   # local MLX / vLLM / LM Studio server
+  security:
+    model: anthropic/claude-sonnet-4-5   # direct Anthropic API
 ```
 
 ### Run Built-In Presets
@@ -126,7 +145,7 @@ loam skills init revenue_rules
 loam aster q4.csv --skill revenue_rules -y
 ```
 
-Drop custom Python tools into **`.loam/tools/*.py`** (exposing `register_tools(root) -> list[Tool]` or `TOOLS`) or wire any **stdio MCP server** in YAML:
+Drop custom Python tools into **`.loam/tools/*.py`** (exposing `register_tools(root) -> list[Tool]` or `TOOLS`) or wire any **stdio MCP server** in YAML (see the [Read-Only SQL MCP Starter Guide](docs/sql_mcp_guide.md) for `SELECT`-only SQLite, Postgres, and DuckDB recipes):
 
 ```yaml
 mcp_servers:
@@ -150,8 +169,10 @@ Every YAML workflow defines:
 
 ---
 
-## Development & Tests
+## Development, Tests & License
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
 ```
+
+Licensed under the [MIT License](LICENSE).
