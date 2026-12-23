@@ -578,21 +578,118 @@ def _cmd_skills(rest: list[str]) -> int:
     return 2
 
 
+POPULAR_MODELS: list[tuple[str, str]] = [
+    ("openrouter/qwen/qwen3-coder", "Qwen3-Coder 480B MoE (open weights)"),
+    ("openrouter/qwen/qwen3-coder-next", "Qwen3-Coder-Next 80B MoE (fast open weights)"),
+    ("openrouter/deepseek/deepseek-v3.2", "DeepSeek V3.2 (open weights)"),
+    ("openrouter/z-ai/glm-5.1", "GLM-5.1 (open weights)"),
+    ("openrouter/anthropic/claude-sonnet-4", "Claude Sonnet 4"),
+    ("openrouter/openai/gpt-5-mini", "GPT-5 Mini"),
+    ("ollama/qwen3-coder:30b", "Local Ollama (Mac)"),
+]
+
+
+def _search_openrouter_models(query: str, limit: int = 15) -> list[dict[str, Any]]:
+    """Query OpenRouter's public model catalog and return top substring matches."""
+    url = "https://openrouter.ai/api/v1/models"
+    payload: dict[str, Any]
+    try:
+        import httpx
+
+        resp = httpx.get(url, timeout=8.0)
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception:
+        import urllib.request
+
+        with urllib.request.urlopen(url, timeout=8) as r:
+            payload = json.loads(r.read().decode("utf-8"))
+
+    tokens = [tok for tok in query.lower().split() if tok]
+    matches: list[dict[str, Any]] = []
+    for item in payload.get("data", []):
+        mid = str(item.get("id") or "")
+        name = str(item.get("name") or "")
+        haystack = f"{mid} {name}".lower()
+        if all(tok in haystack for tok in tokens):
+            pricing = item.get("pricing") or {}
+            try:
+                in_m = float(pricing.get("prompt") or 0) * 1_000_000
+                out_m = float(pricing.get("completion") or 0) * 1_000_000
+                price_str = f"${in_m:.2f}/${out_m:.2f}/1M"
+            except (TypeError, ValueError):
+                price_str = ""
+            ctx = item.get("context_length")
+            ctx_str = f"{int(ctx) // 1000}k" if isinstance(ctx, int) and ctx >= 1000 else ""
+            matches.append(
+                {
+                    "id": f"openrouter/{mid}",
+                    "ctx": ctx_str,
+                    "price": price_str,
+                }
+            )
+    matches.sort(key=lambda m: (len(m["id"]), m["id"]))
+    return matches[:limit]
+
+
+def _pick_model_interactive(current_model: str, query: str | None = None) -> str | None:
+    """Interactive numbered model picker / live OpenRouter searcher."""
+    if query is not None:
+        print(f"Searching OpenRouter models for '{query}'...")
+        try:
+            results = _search_openrouter_models(query)
+        except Exception as exc:
+            print(f"Model search failed: {exc}", file=sys.stderr)
+            return None
+        if not results:
+            print(f"No OpenRouter models matched '{query}'.")
+            return None
+        for i, m in enumerate(results, start=1):
+            meta = "  ".join(p for p in (m["ctx"], m["price"]) if p)
+            suffix = f"  ({meta})" if meta else ""
+            print(f"  {i:2d}. {m['id']}{suffix}")
+        try:
+            choice = input(f"Pick 1-{len(results)} (or Enter to cancel): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return None
+        if choice.isdigit() and 1 <= int(choice) <= len(results):
+            return results[int(choice) - 1]["id"]
+        return None
+
+    print(f"Current model: {current_model}")
+    for i, (mid, desc) in enumerate(POPULAR_MODELS, start=1):
+        mark = "*" if mid == current_model else " "
+        print(f"  {i}. [{mark}] {mid:42s} {desc}")
+    try:
+        choice = input(
+            f"Pick 1-{len(POPULAR_MODELS)}, type a search term (e.g. 'qwen'), "
+            "a full model ID, or Enter to keep: "
+        ).strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
+    if not choice:
+        return None
+    if choice.isdigit() and 1 <= int(choice) <= len(POPULAR_MODELS):
+        return POPULAR_MODELS[int(choice) - 1][0]
+    if "/" not in choice:
+        return _pick_model_interactive(current_model, query=choice)
+    return choice
+
+
 def _cmd_setup() -> int:
     cwd = Path.cwd().resolve()
     cfg = load_user_config()
     print("Loam Interactive Setup\n")
-    presets = [
-        "openrouter/openai/gpt-5-mini",
-        "openrouter/mistralai/mistral-large-4-0",
-        "openrouter/deepseek/deepseek-v3.2",
-        "ollama/qwen2.5-coder:32b",
-    ]
+    presets = [m for m, _ in POPULAR_MODELS]
     current_model = cfg.get("default_model") or presets[0]
     print(f"1) Default Model (current: {current_model})")
-    for i, m in enumerate(presets, start=1):
-        print(f"   {i}. {m}")
-    choice = input("Pick 1-4, type a custom LiteLLM model, or press Enter to keep current: ").strip()
+    for i, (m, desc) in enumerate(POPULAR_MODELS, start=1):
+        print(f"   {i}. {m:42s} {desc}")
+    choice = input(
+        f"Pick 1-{len(presets)}, type a custom LiteLLM model, or press Enter to keep current: "
+    ).strip()
     if choice.isdigit() and 1 <= int(choice) <= len(presets):
         cfg["default_model"] = presets[int(choice) - 1]
     elif choice:
@@ -693,19 +790,21 @@ def _run_interactive_repl(
             return 0
         if not line:
             continue
-        if line in {"/exit", "/quit"}:
+        if line.lower() in {"/exit", "/quit", "exit", "quit"}:
             return 0
         if line == "/help":
             print(
                 "Commands:\n"
-                "  /crew <task>      Run full multi-stage workflow (code -> tests -> review/security)\n"
-                "  /review           Run Nightshade read-only security + code audit on current git diff\n"
-                "  /remember <note>  Save a persistent note into .loam/memory.md\n"
-                "  /test <cmd>       Set deterministic test command for /crew\n"
-                "  /model <name>     Switch active model (and save as default)\n"
-                "  /tools            List active tools\n"
-                "  /clear            Reset conversation history\n"
-                "  /exit             Quit"
+                "  /crew <task>          Run full multi-stage workflow (code -> tests -> review/security)\n"
+                "  /review               Run Nightshade read-only security + code audit on current git diff\n"
+                "  /remember <note>      Save a persistent note into .loam/memory.md\n"
+                "  /test <cmd>           Set deterministic test command for /crew\n"
+                "  /model                Show current model & pick from popular models\n"
+                "  /model search <q>     Search OpenRouter models live and pick by number\n"
+                "  /model <name>         Switch directly to an exact LiteLLM model ID\n"
+                "  /tools                List active tools\n"
+                "  /clear                Reset conversation history\n"
+                "  /exit (or exit)       Quit (Ctrl+D / Ctrl+C also works)"
             )
             continue
         if line.startswith("/remember "):
@@ -729,13 +828,24 @@ def _run_interactive_repl(
             current_test_cmd = line[6:].strip()
             print(f"Test gate command set to: {current_test_cmd}")
             continue
-        if line.startswith("/model "):
-            active_model = line[7:].strip()
-            harness.model = active_model
-            cfg = load_user_config()
-            cfg["default_model"] = active_model
-            save_user_config(cfg)
-            print(f"Switched model to {active_model}")
+        if line == "/model" or line.startswith("/model ") or line == "/models" or line.startswith("/models "):
+            arg = line.split(None, 1)[1].strip() if " " in line else ""
+            chosen: str | None = None
+            if not arg:
+                chosen = _pick_model_interactive(active_model)
+            elif arg.lower().startswith("search "):
+                chosen = _pick_model_interactive(active_model, query=arg[7:].strip())
+            elif "/" not in arg:
+                chosen = _pick_model_interactive(active_model, query=arg)
+            else:
+                chosen = arg
+            if chosen:
+                active_model = chosen
+                harness.model = active_model
+                cfg = load_user_config()
+                cfg["default_model"] = active_model
+                save_user_config(cfg)
+                print(f"Switched model to {active_model}")
             continue
         if line == "/review":
             ns_wf = load_workflow(resolve_workflow_path("nightshade", cwd))
